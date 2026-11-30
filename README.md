@@ -17,7 +17,7 @@ Lumen es una aplicación **libre y gratuita** para leer y estudiar la Biblia, in
 |---|---|
 | Hoy | Pantalla de inicio con saludo, **versículo del día** (234 pasajes, igual para todos cada día, en tu versión) y «continuar leyendo» |
 | Devocional «Luz diaria» | Lectura de mañana y noche para cada día del año, basada en *Daily Light on the Daily Path* (familia Bagster, 1875, dominio público). Solo se guardan las referencias (verificadas una por una contra el texto original) y el texto se muestra en la versión de cada persona |
-| Escuchar *(en pausa)* | Lectura en voz alta. Usa la voz del dispositivo y, si no funciona, ofrece la **voz de Lumen** (voz latinoamericana Piper, ~70 MB, se descarga una sola vez y funciona sin internet). Resalta el versículo que suena; usa la voz del dispositivo (gratis, en el idioma de la versión): resalta el versículo que suena, pausa y retoma, velocidad 0.75×–1.5×, elección de voz y avance automático al capítulo siguiente. **Desactivado por ahora**: se enciende con `APP.features.listen` en `src/config.ts` |
+| Escuchar | Lectura en voz alta. En español ofrece primero la **voz latina de Lumen** (Piper es_MX, ~70 MB, se descarga una sola vez y funciona sin internet); también puede usar la voz del dispositivo, prefiriendo las latinoamericanas. Resalta el versículo que suena, pausa y retoma, velocidad 0.75×–1.5×, avance automático al capítulo siguiente. Se puede apagar con `APP.features.listen` en `src/config.ts` |
 | Planes de lectura | La Biblia en un año, NT en 90 días, Evangelios en 30, Salmos y Proverbios en un mes, AT en 9 meses. **Planes para grupos**: eliges libros, capítulos por día y fecha de inicio, y compartes un enlace por WhatsApp; quien lo abre se une con el mismo calendario. Progreso, días pendientes y «Leído, siguiente» al terminar cada capítulo |
 | Enlaces a pasajes | Al copiar o compartir versículos se incluye un enlace que abre Lumen en ese pasaje, resaltado |
 | Imágenes para compartir | Crea imágenes del versículo para **historias de Instagram, estados de WhatsApp y TikTok** (1080×1920), publicaciones verticales y cuadradas: 6 estilos + tu propia foto, 3 tipografías y firma con el nombre de tu iglesia. Se generan en el teléfono y se comparten desde su menú |
@@ -132,6 +132,12 @@ npx tauri build
 ## Donaciones
 
 Edita `src/config.ts` para añadir los enlaces de donación (Ko-fi, PayPal, GitHub Sponsors, etc.) y del repositorio. La pantalla «Acerca de» los mostrará automáticamente. En la versión de iOS conviene enlazar las donaciones a la web, por las normas de la App Store.
+
+## Descargar recursos de e-Sword
+
+`tools/descargar-recursos/` contiene una herramienta en Python (para ejecutar en un computador) que descarga ordenadamente los módulos de e-Sword que una página enlaza a MediaFire y crea un índice (`indice.csv` e `indice.html`). Ver su [README](tools/descargar-recursos/README.md), que incluye las precauciones de derechos de autor antes de volver a publicar los archivos.
+
+La pantalla **Recursos** de la app enlaza a la página de descarga configurada en `APP.resources` (`src/config.ts`).
 
 ## Créditos y licencias de contenido
 

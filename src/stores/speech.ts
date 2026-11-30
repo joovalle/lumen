@@ -6,11 +6,13 @@ import { toPlainText } from '@/core/markup'
 import { nextChapter, type Passage } from '@/core/reference'
 import { i18n } from '@/i18n'
 import * as lumenVoice from '@/core/voice/lumenVoice'
+import { speakable } from '@/core/voice/speakable'
 import { useLibrary } from './library'
 
 /**
- * Lectura en voz alta con la voz del propio dispositivo (Web Speech API):
- * gratis, sin internet en la mayoría de los teléfonos y en el idioma de la versión.
+ * Lectura en voz alta. En español se ofrece primero la voz latina de Lumen (se
+ * descarga una vez y funciona sin internet); si no, la voz del propio dispositivo
+ * (Web Speech API), prefiriendo las voces latinoamericanas a las de España.
  * Se lee versículo por versículo para resaltar el que suena, pausar y retomar
  * con precisión (y evitar cortes de algunos navegadores con textos largos).
  */
@@ -31,7 +33,9 @@ export const useSpeech = defineStore('speech', () => {
   /** Código exacto del último error del motor (p. ej. «synthesis-failed») */
   const errorCode = ref<string | null>(null)
   const voices = shallowRef<SpeechSynthesisVoice[]>([])
-  const prefs = useLocalStorage('lumen.speech', { rate: 1, voiceURI: '', autoNext: true, level: 0, engine: 'system' as 'system' | 'lumen' }, { mergeDefaults: true })
+  const prefs = useLocalStorage('lumen.speech', { rate: 1, voiceURI: '', autoNext: true, level: 0, engine: 'system' as 'system' | 'lumen', chosen: false }, { mergeDefaults: true })
+  /** En español, antes de la primera lectura se pregunta qué voz usar (la de Lumen o la del teléfono). */
+  const needsChoice = ref(false)
 
   // ——— Voz de Lumen (no depende del teléfono) ———
   const lumenState = ref<'unknown' | 'absent' | 'installing' | 'installed'>('unknown')
@@ -51,10 +55,19 @@ export const useSpeech = defineStore('speech', () => {
       await lumenVoice.install((p) => (lumenProgress.value = p))
       lumenState.value = 'installed'
       prefs.value.engine = 'lumen'
+      prefs.value.chosen = true
+      needsChoice.value = false
     } catch (e) {
       lumenState.value = 'absent'
       lumenError.value = e instanceof Error ? e.message : String(e)
     }
+  }
+  /** Usar la voz del teléfono en lugar de descargar la de Lumen. */
+  function chooseSystem() {
+    prefs.value.engine = 'system'
+    prefs.value.chosen = true
+    needsChoice.value = false
+    if (state.value === 'paused') resume()
   }
   async function removeLumen() {
     stop()
@@ -84,13 +97,19 @@ export const useSpeech = defineStore('speech', () => {
   /** Se usa la voz de Lumen si está elegida, instalada y la versión es en español. */
   const usingLumen = computed(() => prefs.value.engine === 'lumen' && lumenState.value === 'installed' && lang.value === 'es')
 
-  const voice = computed(() =>
-    voicesForLang.value.find((v) => v.voiceURI === prefs.value.voiceURI)
-    ?? voicesForLang.value.find((v) => v.localService && v.default)
-    ?? voicesForLang.value.find((v) => v.localService)
-    ?? voicesForLang.value[0]
-    ?? null,
-  )
+  /** En español se prefieren las voces latinoamericanas (es-MX, es-US, es-419…) a las de España. */
+  const isLatam = (v: SpeechSynthesisVoice) => /^es[-_](?!es\b)/i.test(v.lang)
+  const voice = computed(() => {
+    const list = voicesForLang.value
+    const latam = lang.value === 'es' ? list.filter(isLatam) : []
+    return list.find((v) => v.voiceURI === prefs.value.voiceURI)
+      ?? latam.find((v) => v.localService)
+      ?? latam[0]
+      ?? list.find((v) => v.localService && v.default)
+      ?? list.find((v) => v.localService)
+      ?? list[0]
+      ?? null
+  })
 
   let primed = false
   /** Momento de la última cancelación: Android descarta lo que se pide justo después */
@@ -207,6 +226,13 @@ export const useSpeech = defineStore('speech', () => {
 
   function speakCurrent(level = prefs.value.level) {
     if (usingLumen.value) { void speakLumen(); return }
+    if (lang.value === 'es' && !prefs.value.chosen) {
+      // Primera vez en español: se ofrece la voz latina de Lumen antes de usar la del teléfono
+      state.value = 'paused'
+      needsChoice.value = true
+      void checkLumen()
+      return
+    }
     if (!current.value) return
     if (!synth) {
       // Sin voz del sistema: se ofrece la voz de Lumen
@@ -295,7 +321,7 @@ export const useSpeech = defineStore('speech', () => {
 
   /** Empieza a leer un capítulo desde un versículo. */
   async function start(id: string, book: number, chapter: number, fromVerse = 1) {
-    if (!synth && prefs.value.engine !== 'lumen') return
+    if (!supported) return
     prime()
     if (prefs.value.engine === 'lumen') unlockAudio()
     if (lumenState.value === 'unknown') await checkLumen()
@@ -310,7 +336,7 @@ export const useSpeech = defineStore('speech', () => {
     if (my !== session) return
     bibleId.value = id
     passage.value = { book, chapter }
-    verses.value = rows.map((r) => ({ verse: r.verse, text: toPlainText(r.html) })).filter((v) => v.text)
+    verses.value = rows.map((r) => ({ verse: r.verse, text: speakable(toPlainText(r.html), lang.value) })).filter((v) => v.text)
     index.value = Math.max(0, verses.value.findIndex((v) => v.verse >= fromVerse))
     state.value = 'playing'
     speakCurrent()
@@ -355,6 +381,7 @@ export const useSpeech = defineStore('speech', () => {
     clearPrepared()
     if (keepAlive) clearInterval(keepAlive)
     state.value = 'idle'
+    needsChoice.value = false
     passage.value = null
     verses.value = []
   }
@@ -377,7 +404,7 @@ export const useSpeech = defineStore('speech', () => {
   }
 
   return {
-    usingLumen, lumenState, lumenProgress, lumenSize, lumenError, checkLumen, installLumen, removeLumen,
+    usingLumen, lumenState, lumenProgress, lumenSize, lumenError, checkLumen, installLumen, removeLumen, needsChoice, chooseSystem, unlockAudio,
     supported, state, error, errorCode, diag, test, voices, bibleId, passage, verses, index, current, prefs, lang, voicesForLang, voice,
     start, pause, resume, toggle, stop, step, setRate, setVoice,
   }

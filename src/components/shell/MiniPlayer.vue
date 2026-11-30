@@ -29,12 +29,16 @@ const browser = computed(() => {
   return `${name} · ${os}`
 })
 const mb = (n: number) => `${Math.round(n / 1e6)} MB`
-/** Ofrecer la voz de Lumen cuando la del teléfono no funciona (solo español por ahora). */
+/**
+ * Ofrecer la voz latina de Lumen (solo español por ahora): la primera vez que se escucha
+ * y cuando la voz del teléfono no funciona.
+ */
 const offerLumen = computed(() =>
-  (speech.error === 'engine' || speech.error === 'failed') && speech.lang === 'es' && !speech.usingLumen,
+  speech.lang === 'es' && !speech.usingLumen && (speech.needsChoice || speech.error === 'engine' || speech.error === 'failed'),
 )
 watch(offerLumen, (o) => { if (o) void speech.checkLumen() })
 async function useLumen() {
+  speech.unlockAudio() // iPhone: el audio se habilita dentro del toque
   if (speech.lumenState !== 'installed') await speech.installLumen()
   if (speech.lumenState === 'installed') {
     speech.prefs.engine = 'lumen'
@@ -43,6 +47,7 @@ async function useLumen() {
 }
 function setEngine(engine: 'system' | 'lumen') {
   speech.prefs.engine = engine
+  speech.prefs.chosen = true
   if (speech.state === 'playing') { speech.pause(); speech.resume() }
 }
 
@@ -88,10 +93,14 @@ function cycleRate() {
       <div v-if="offerLumen || speech.lumenState === 'installing'" class="offer">
         <Sparkles class="offer-icon" />
         <span v-if="speech.lumenState === 'installing'">{{ $t('listen.lumenDownloading', { p: Math.round(speech.lumenProgress * 100) }) }}</span>
+        <span v-else-if="speech.needsChoice && !speech.error">{{ $t('listen.chooseText') }}</span>
         <span v-else>{{ $t('listen.lumenOfferText') }}</span>
-        <button v-if="speech.lumenState !== 'installing'" class="btn btn-primary btn-sm" @click="useLumen">
-          <Download v-if="speech.lumenState !== 'installed'" />{{ speech.lumenState === 'installed' ? $t('listen.lumenUse') : $t('listen.lumenOffer', { size: mb(speech.lumenSize) }) }}
-        </button>
+        <div v-if="speech.lumenState !== 'installing'" class="offer-actions">
+          <button class="btn btn-primary btn-sm" @click="useLumen">
+            <Download v-if="speech.lumenState !== 'installed'" />{{ speech.lumenState === 'installed' ? $t('listen.lumenUse') : $t('listen.lumenOffer', { size: mb(speech.lumenSize) }) }}
+          </button>
+          <button v-if="speech.needsChoice && !speech.error" class="btn btn-sm btn-ghost" @click="speech.chooseSystem()">{{ $t('listen.useSystem') }}</button>
+        </div>
         <div v-else class="bar"><i :style="{ width: `${Math.round(speech.lumenProgress * 100)}%` }" /></div>
         <p v-if="speech.lumenError" class="offer-err">{{ speech.lumenError }}</p>
       </div>
@@ -171,6 +180,7 @@ function cycleRate() {
 .offer > span { flex: 1; min-width: 150px; }
 .offer-icon { width: 18px; height: 18px; color: var(--accent); flex: none; }
 .offer-err { width: 100%; font-size: 12px; color: #b9770e; }
+.offer-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .bar { flex: 1; min-width: 120px; height: 6px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--accent); transition: width 200ms linear; }
 .engine { display: flex; margin: 0 4px 8px; }

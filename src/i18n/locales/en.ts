@@ -69,11 +69,11 @@ export default {
     credit: 'Based on “Daily Light on the Daily Path” by the Bagster family, 1875. Public domain.',
   },
   more: {
-    listen: 'Listen', live: 'Live room', maps: 'Maps', interlinear: 'Interlinear', donate: 'Donate',
-    new: 'New', soon: 'Soon', soonToast: 'This feature is coming soon.',
+    listen: 'Listen', donate: 'Donate',
+    new: 'New', resources: 'Resources',
   },
   listen: {
-    engine: 'Voice engine', engineSystem: 'Phone', engineLumen: 'Lumen', lumenOfferText: 'Your phone cannot read aloud. Lumen has its own Latin American Spanish voice.', lumenOffer: 'Download voice ({size})', lumenUse: 'Use the Lumen voice', lumenDownloading: 'Downloading the Lumen voice… {p} %', lumenRemove: 'Remove the Lumen voice', lumenOnlyEs: 'The Lumen voice only speaks Spanish for now; this version uses the phone’s voice.', lumenAbout: 'The Lumen voice works on any phone and offline once downloaded (only once). Natural Latin American Spanish voice.',
+    engine: 'Voice engine', engineSystem: 'Phone', engineLumen: 'Lumen', lumenOfferText: 'Your phone cannot read aloud. Lumen has its own Latin American Spanish voice.', chooseText: 'Listen with Lumen’s Latin American voice: natural and clear, independent of your phone. It downloads once (Wi-Fi recommended) and then works offline.', useSystem: 'Use the phone’s voice', lumenOffer: 'Download voice ({size})', lumenUse: 'Use the Lumen voice', lumenDownloading: 'Downloading the Lumen voice… {p} %', lumenRemove: 'Remove the Lumen voice', lumenOnlyEs: 'The Lumen voice only speaks Spanish for now; this version uses the phone’s voice.', lumenAbout: 'The Lumen voice works on any phone and offline once downloaded (only once). Natural Latin American Spanish voice.',
     testMinimal: 'Minimal test',
     engineShort: 'The phone’s speech engine is not responding. Open the options (☰) to see how to fix it.',
     engineTitle: 'The phone refused to read aloud. This usually fixes it:',
@@ -131,7 +131,17 @@ export default {
     remove: 'Remove', removeConfirm: 'Remove “{name}” from this device?', removed: 'Module removed',
     kinds: { bible: 'Bible', commentary: 'Commentary', dictionary: 'Dictionary', crossrefs: 'References' },
     active: 'In use', use: 'Read', storage: '{used} used on this device', empty: 'Nothing installed yet.',
-    imported: 'Imported',
+    imported: 'Imported', findMore: 'Download more modules',
+  },
+  resources: {
+    title: 'Resources', subtitle: 'More e-Sword Bibles, commentaries and dictionaries to load into Lumen.',
+    open: 'Open the {name} page', how: 'How to load them into Lumen',
+    kindBible: 'Bibles', kindCommentary: 'Commentaries', kindDictionary: 'Dictionaries',
+    step1: 'Download the module', step1Text: 'On the page, pick what you need and download it to your phone or computer. If it comes as a .zip, unzip it first.',
+    step2: 'Import it in the Library', step2Text: 'In Lumen, open Library → “Import from e-Sword” → “Choose files” and select the downloaded file.',
+    step3: 'Use it while reading', step3Text: 'Bibles appear in the version picker; commentaries and dictionaries in the study panel.',
+    toLibrary: 'Go to the Library to import',
+    legal: 'Modules belong to their authors and are published by {name}. Lumen only links to the page: download only what you have the right to use.',
   },
   notes: {
     title: 'My notes', subtitle: 'Everything you have marked and written, in biblical order.', tabs: { notes: 'Notes', highlights: 'Highlights', bookmarks: 'Bookmarks' },

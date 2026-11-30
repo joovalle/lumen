@@ -15,6 +15,7 @@ export const router = createRouter({
     { path: '/plans/:id', name: 'plan', component: () => import('@/views/PlanDetailView.vue') },
     { path: '/search', name: 'search', component: () => import('@/views/SearchView.vue') },
     { path: '/library', name: 'library', component: () => import('@/views/LibraryView.vue') },
+    { path: '/resources', name: 'resources', component: () => import('@/views/ResourcesView.vue') },
     { path: '/notes', name: 'notes', component: () => import('@/views/NotesView.vue') },
     { path: '/settings', name: 'settings', component: () => import('@/views/SettingsView.vue') },
     { path: '/about', name: 'about', component: () => import('@/views/AboutView.vue') },

@@ -67,11 +67,11 @@ export default {
     credit: 'Basado en «Luz diaria» (Daily Light on the Daily Path), de la familia Bagster, 1875. Obra de dominio público.',
   },
   more: {
-    listen: 'Escuchar', live: 'Sala en vivo', maps: 'Mapas', interlinear: 'Interlineal', donate: 'Donar',
-    new: 'Nuevo', soon: 'Pronto', soonToast: 'Esta función llegará pronto.',
+    listen: 'Escuchar', donate: 'Donar',
+    new: 'Nuevo', resources: 'Recursos',
   },
   listen: {
-    engine: 'Motor de voz', engineSystem: 'Del teléfono', engineLumen: 'De Lumen', lumenOfferText: 'Tu teléfono no puede leer en voz alta. Lumen tiene su propia voz en español latino.', lumenOffer: 'Descargar voz ({size})', lumenUse: 'Usar la voz de Lumen', lumenDownloading: 'Descargando la voz de Lumen… {p} %', lumenRemove: 'Eliminar la voz de Lumen', lumenOnlyEs: 'La voz de Lumen solo habla español por ahora; con esta versión se usa la voz del teléfono.', lumenAbout: 'La voz de Lumen funciona en cualquier teléfono y sin internet una vez descargada (una sola vez). Voz natural en español latinoamericano.',
+    engine: 'Motor de voz', engineSystem: 'Del teléfono', engineLumen: 'De Lumen', lumenOfferText: 'Tu teléfono no puede leer en voz alta. Lumen tiene su propia voz en español latino.', chooseText: 'Escucha la Biblia con la voz latina de Lumen: natural y clara, sin depender de tu teléfono. Se descarga una sola vez (mejor con wifi) y luego funciona sin internet.', useSystem: 'Usar la voz del teléfono', lumenOffer: 'Descargar voz ({size})', lumenUse: 'Usar la voz de Lumen', lumenDownloading: 'Descargando la voz de Lumen… {p} %', lumenRemove: 'Eliminar la voz de Lumen', lumenOnlyEs: 'La voz de Lumen solo habla español por ahora; con esta versión se usa la voz del teléfono.', lumenAbout: 'La voz de Lumen funciona en cualquier teléfono y sin internet una vez descargada (una sola vez). Voz natural en español latinoamericano.',
     testMinimal: 'Prueba mínima',
     engineShort: 'El motor de voz del teléfono no responde. Abre las opciones (☰) para ver cómo arreglarlo.',
     engineTitle: 'El teléfono rechazó la lectura. Suele arreglarse así:',
@@ -129,7 +129,17 @@ export default {
     remove: 'Eliminar', removeConfirm: '¿Eliminar «{name}» de este dispositivo?', removed: 'Módulo eliminado',
     kinds: { bible: 'Biblia', commentary: 'Comentario', dictionary: 'Diccionario', crossrefs: 'Referencias' },
     active: 'En uso', use: 'Leer', storage: '{used} usados en este dispositivo', empty: 'Todavía no has instalado nada.',
-    imported: 'Importado',
+    imported: 'Importado', findMore: 'Descargar más módulos',
+  },
+  resources: {
+    title: 'Recursos', subtitle: 'Más Biblias, comentarios y diccionarios de e-Sword para cargar en Lumen.',
+    open: 'Abrir la página de {name}', how: 'Cómo cargarlos en Lumen',
+    kindBible: 'Biblias', kindCommentary: 'Comentarios', kindDictionary: 'Diccionarios',
+    step1: 'Descarga el módulo', step1Text: 'En la página, elige lo que te sirva y descárgalo a tu teléfono o computador. Si viene en un .zip, descomprímelo primero.',
+    step2: 'Impórtalo en la Biblioteca', step2Text: 'En Lumen, abre Biblioteca → «Importar desde e-Sword» → «Elegir archivos» y selecciona el archivo descargado.',
+    step3: 'Úsalo al leer', step3Text: 'Las Biblias aparecen en el selector de versiones; los comentarios y diccionarios, en el panel de estudio.',
+    toLibrary: 'Ir a la Biblioteca para importar',
+    legal: 'Los módulos son de sus autores y los publica {name}. Lumen solo enlaza a la página: descarga solo lo que tengas derecho a usar.',
   },
   notes: {
     title: 'Mis notas', subtitle: 'Todo lo que has marcado y escrito, en orden bíblico.', tabs: { notes: 'Notas', highlights: 'Subrayados', bookmarks: 'Marcadores' },

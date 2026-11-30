@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { CalendarCheck, Headphones, Heart, Languages, Library, Map, Settings, Sparkles, Users, type LucideIcon } from 'lucide-vue-next'
+import { CalendarCheck, FolderDown, Headphones, Heart, Library, Settings, Sparkles, type LucideIcon } from 'lucide-vue-next'
 import ModalSheet from '@/components/common/ModalSheet.vue'
 import { donationLinks } from '@/composables/platform'
 import { toast } from '@/composables/toast'
@@ -17,9 +17,8 @@ const speech = useSpeech()
 const { t } = useI18n()
 const donations = donationLinks()
 
-interface Tile { id: string; icon: LucideIcon; label: string; badge?: 'new' | 'soon'; accent?: boolean; run: () => void }
+interface Tile { id: string; icon: LucideIcon; label: string; badge?: 'new'; accent?: boolean; run: () => void }
 const go = (path: string) => () => router.push(path)
-const soon = () => toast(t('more.soonToast'))
 
 function listen() {
   if (!speech.supported) return toast(t('listen.noSupport'), 'error')
@@ -34,9 +33,7 @@ const tiles: Tile[] = [
   { id: 'plans', icon: CalendarCheck, label: 'nav.plans', run: go('/plans') },
   { id: 'library', icon: Library, label: 'nav.library', run: go('/library') },
   ...(APP.features.listen ? [{ id: 'listen', icon: Headphones, label: 'more.listen', badge: 'new' as const, run: listen }] : []),
-  { id: 'live', icon: Users, label: 'more.live', badge: 'soon', run: soon },
-  { id: 'maps', icon: Map, label: 'more.maps', badge: 'soon', run: soon },
-  { id: 'interlinear', icon: Languages, label: 'more.interlinear', badge: 'soon', run: soon },
+  { id: 'resources', icon: FolderDown, label: 'more.resources', badge: 'new', run: go('/resources') },
   { id: 'settings', icon: Settings, label: 'nav.settings', run: go('/settings') },
   {
     id: 'support', icon: Heart, label: donations.length ? 'more.donate' : 'nav.about', accent: true,
@@ -53,8 +50,8 @@ function run(tile: Tile) {
 <template>
   <ModalSheet :open="open" :title="$t('nav.more')" width="520px" @close="emit('close')">
     <div class="grid">
-      <button v-for="tile in tiles" :key="tile.id" class="tile" :class="{ accent: tile.accent, soon: tile.badge === 'soon' }" @click="run(tile)">
-        <span v-if="tile.badge" class="badge">{{ $t(tile.badge === 'new' ? 'more.new' : 'more.soon') }}</span>
+      <button v-for="tile in tiles" :key="tile.id" class="tile" :class="{ accent: tile.accent }" @click="run(tile)">
+        <span v-if="tile.badge" class="badge">{{ $t('more.new') }}</span>
         <component :is="tile.icon" class="icon" />
         <span class="label">{{ $t(tile.label) }}</span>
       </button>
@@ -73,8 +70,6 @@ function run(tile: Tile) {
 .tile:hover { background: var(--surface-2); }
 .tile:active { transform: scale(0.97); }
 .icon { width: 26px; height: 26px; color: var(--accent); }
-.tile.soon { color: var(--text-2); }
-.tile.soon .icon { opacity: 0.7; }
 .tile.accent { background: var(--accent); color: var(--accent-contrast); }
 .tile.accent .icon { color: var(--accent-contrast); }
 .badge {

@@ -19,7 +19,15 @@ export const APP = {
   contactEmail: '',
   /** Funciones que se pueden encender o apagar sin borrar su código. */
   features: {
-    /** «Escuchar» (lectura en voz alta). En pausa por ahora; se retomará más adelante. */
-    listen: false,
+    /** «Escuchar» (lectura en voz alta, con la voz latina de Lumen en español). */
+    listen: true,
+  },
+  /**
+   * Página donde la gente descarga módulos de e-Sword para cargarlos en Lumen.
+   * Cuando la iglesia publique su propia página de recursos, cambia aquí la dirección.
+   */
+  resources: {
+    url: 'https://sites.google.com/view/publicaciones-jbs/e-sword',
+    name: 'Publicaciones JBS',
   },
 }

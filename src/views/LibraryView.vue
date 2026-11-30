@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Check, CircleCheck, Download, FileUp, HardDrive, LoaderCircle, ShieldCheck, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { Check, CircleCheck, Download, FileUp, FolderDown, HardDrive, LoaderCircle, ShieldCheck, Trash2, TriangleAlert } from 'lucide-vue-next'
 import ModuleCard from '@/components/common/ModuleCard.vue'
 import { toast } from '@/composables/toast'
 import { useLibrary, ImportError, OLD_ESWORD, type CatalogEntry } from '@/stores/library'
@@ -127,7 +127,10 @@ const meta = (m: InstalledModule) => [
     </section>
 
     <section class="section">
-      <div class="section-head"><h2 class="section-title">{{ $t('library.importTitle') }}</h2></div>
+      <div class="section-head">
+        <h2 class="section-title">{{ $t('library.importTitle') }}</h2>
+        <RouterLink to="/resources" class="find"><FolderDown /> {{ $t('library.findMore') }}</RouterLink>
+      </div>
       <label
         class="drop" :class="{ dragging }"
         @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="onDrop"
@@ -152,6 +155,8 @@ const meta = (m: InstalledModule) => [
 </template>
 
 <style scoped>
+.find { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.find svg { width: 16px; height: 16px; }
 .usage { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--text-3); }
 .usage svg { width: 15px; height: 15px; }
 .list { display: grid; gap: 10px; }

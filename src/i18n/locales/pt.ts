@@ -69,11 +69,11 @@ export default {
     credit: 'Baseado em «Daily Light on the Daily Path», da família Bagster, 1875. Obra de domínio público.',
   },
   more: {
-    listen: 'Ouvir', live: 'Sala ao vivo', maps: 'Mapas', interlinear: 'Interlinear', donate: 'Doar',
-    new: 'Novo', soon: 'Em breve', soonToast: 'Este recurso chegará em breve.',
+    listen: 'Ouvir', donate: 'Doar',
+    new: 'Novo', resources: 'Recursos',
   },
   listen: {
-    engine: 'Mecanismo de voz', engineSystem: 'Do celular', engineLumen: 'Do Lumen', lumenOfferText: 'Seu celular não consegue ler em voz alta. O Lumen tem sua própria voz em espanhol latino-americano.', lumenOffer: 'Baixar voz ({size})', lumenUse: 'Usar a voz do Lumen', lumenDownloading: 'Baixando a voz do Lumen… {p} %', lumenRemove: 'Remover a voz do Lumen', lumenOnlyEs: 'A voz do Lumen só fala espanhol por enquanto; com esta versão é usada a voz do celular.', lumenAbout: 'A voz do Lumen funciona em qualquer celular e sem internet depois de baixada (uma só vez). Voz natural em espanhol latino-americano.',
+    engine: 'Mecanismo de voz', engineSystem: 'Do celular', engineLumen: 'Do Lumen', lumenOfferText: 'Seu celular não consegue ler em voz alta. O Lumen tem sua própria voz em espanhol latino-americano.', chooseText: 'Ouça com a voz latino-americana do Lumen: natural e clara, sem depender do celular. É baixada uma vez (melhor no Wi-Fi) e depois funciona sem internet.', useSystem: 'Usar a voz do celular', lumenOffer: 'Baixar voz ({size})', lumenUse: 'Usar a voz do Lumen', lumenDownloading: 'Baixando a voz do Lumen… {p} %', lumenRemove: 'Remover a voz do Lumen', lumenOnlyEs: 'A voz do Lumen só fala espanhol por enquanto; com esta versão é usada a voz do celular.', lumenAbout: 'A voz do Lumen funciona em qualquer celular e sem internet depois de baixada (uma só vez). Voz natural em espanhol latino-americano.',
     testMinimal: 'Teste mínimo',
     engineShort: 'O mecanismo de voz do celular não responde. Abra as opções (☰) para ver como resolver.',
     engineTitle: 'O celular recusou a leitura. Normalmente se resolve assim:',
@@ -131,7 +131,17 @@ export default {
     remove: 'Excluir', removeConfirm: 'Excluir “{name}” deste dispositivo?', removed: 'Módulo excluído',
     kinds: { bible: 'Bíblia', commentary: 'Comentário', dictionary: 'Dicionário', crossrefs: 'Referências' },
     active: 'Em uso', use: 'Ler', storage: '{used} usados neste dispositivo', empty: 'Nada instalado ainda.',
-    imported: 'Importado',
+    imported: 'Importado', findMore: 'Baixar mais módulos',
+  },
+  resources: {
+    title: 'Recursos', subtitle: 'Mais Bíblias, comentários e dicionários do e-Sword para carregar no Lumen.',
+    open: 'Abrir a página de {name}', how: 'Como carregá-los no Lumen',
+    kindBible: 'Bíblias', kindCommentary: 'Comentários', kindDictionary: 'Dicionários',
+    step1: 'Baixe o módulo', step1Text: 'Na página, escolha o que precisar e baixe para o celular ou computador. Se vier em .zip, descompacte primeiro.',
+    step2: 'Importe na Biblioteca', step2Text: 'No Lumen, abra Biblioteca → «Importar do e-Sword» → «Escolher arquivos» e selecione o arquivo baixado.',
+    step3: 'Use ao ler', step3Text: 'As Bíblias aparecem no seletor de versões; comentários e dicionários, no painel de estudo.',
+    toLibrary: 'Ir para a Biblioteca para importar',
+    legal: 'Os módulos pertencem aos seus autores e são publicados por {name}. O Lumen apenas aponta para a página: baixe só o que você tem direito de usar.',
   },
   notes: {
     title: 'Minhas notas', subtitle: 'Tudo o que você marcou e escreveu, em ordem bíblica.', tabs: { notes: 'Notas', highlights: 'Destaques', bookmarks: 'Marcadores' },
