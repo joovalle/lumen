@@ -37,6 +37,27 @@ Los paquetes `.rar` (`BIBLIAS.rar`, `COMENTARIOS.rar`…) traen muchos módulos
 juntos, probablemente los mismos que aparecen sueltos. Se abren con 7-Zip o
 WinRAR.
 
+En la columna **¿Publicar?** (según la lista `derechos.csv`, que viene con la
+herramienta):
+
+| Dice | Significa |
+|---|---|
+| **Libre** | Dominio público o licencia libre: se puede subir a la web de la iglesia citando la fuente. |
+| **Pedir permiso** | El autor o ministerio lo comparte gratis, pero hay que pedir permiso o revisar sus condiciones. |
+| **Con derechos** | Tiene derechos de autor: no lo publiques (sí puedes usarlo tú). |
+| **Revisar** | No se identificó la editorial: trátalo como con derechos hasta averiguarlo. |
+
+Es una orientación hecha a partir de los nombres, no una asesoría legal. Si
+averiguas algo (por ejemplo, que un autor te dio permiso), cambia su fila en
+`derechos.csv` y vuelve a ejecutar la herramienta.
+
+## Módulos vacíos
+
+Si encuentra módulos **sin ningún contenido**, al final te pregunta si quieres
+borrarlos. Los que borres quedan anotados en `recursos/omitidos.txt` para no
+volver a descargarlos (si algún día quieres uno, borra su línea).
+También se puede usar `--borrar-vacios` para borrarlos sin preguntar.
+
 **¿Lo descargaste con la primera versión?** Vuelve a ejecutarla: no baja nada
 de nuevo, quita los `+` de los nombres, ordena los archivos por tipo y rehace el
 índice con la revisión de compatibilidad.
@@ -64,6 +85,7 @@ python3 descargar_recursos.py
 | `--carpeta NOMBRE` | Guardar en otra carpeta |
 | `--pausa 5` | Esperar más entre descargas, si MediaFire empieza a fallar |
 | `--sin-subpaginas` | Leer solo la página indicada |
+| `--borrar-vacios` | Borrar sin preguntar los módulos que no tienen contenido |
 
 En Windows, las opciones se escriben en una ventana de comandos, dentro de
 esta carpeta: `py descargar_recursos.py --solo-listar`.

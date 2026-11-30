@@ -82,6 +82,18 @@ SI = 'Sí'
 PROTEGIDO = 'No: protegido, solo abre en e-Sword'
 NO_LEE = 'No: Lumen aún no lee este tipo'
 ANTIGUO = 'No: formato antiguo (ábrelo en e-Sword 9+ para convertirlo)'
+VACIO = 'No: el módulo está vacío'
+
+# ¿Se puede volver a publicar? (lista en derechos.csv, junto a este programa)
+PUBLICAR = {
+    'Libre': ('libre', 'Se puede publicar (dominio público o licencia libre).'),
+    'Pedir permiso': ('permiso', 'Gratis del autor o ministerio: pide permiso o revisa sus condiciones antes.'),
+    'Con derechos': ('derechos', 'Tiene derechos de autor: no lo publiques.'),
+    'Revisar': ('revisar', 'No se sabe: trátalo como con derechos hasta averiguarlo.'),
+    'No aplica': ('na', ''),
+}
+SIN_REVISAR = 'Sin revisar'
+OMITIDOS = 'omitidos.txt'  # archivos vacíos que se borraron: no se vuelven a descargar
 
 
 # ——— Utilidades de red ———
@@ -361,6 +373,10 @@ def revisar_modulo(ruta: Path) -> str | None:
         return PROTEGIDO
     try:
         tablas = {n.lower(): n for (n,) in con.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
+        # Vacío de verdad: ninguna tabla, aparte de la ficha («Details»), tiene filas
+        contenido = [t for k, t in tablas.items() if k not in ('details', 'info') and not k.startswith('sqlite_')]
+        if not any(con.execute(f'SELECT EXISTS (SELECT 1 FROM "{t}")').fetchone()[0] for t in contenido):
+            return VACIO
 
         def columnas(t: str) -> dict[str, str]:
             return {r[1].lower(): r[1] for r in con.execute(f'PRAGMA table_info("{t}")')}
@@ -368,7 +384,7 @@ def revisar_modulo(ruta: Path) -> str | None:
         def legible(t: str, col: str) -> str:
             muestras = [v for (v,) in con.execute(f'SELECT "{col}" FROM "{t}" WHERE "{col}" IS NOT NULL LIMIT 25')]
             if not muestras:
-                return 'No: el módulo está vacío'
+                return VACIO
             return SI if all(isinstance(v, str) for v in muestras) else PROTEGIDO
 
         def elegir(c: dict[str, str], nombres: tuple[str, ...]) -> str | None:
@@ -380,6 +396,9 @@ def revisar_modulo(ruta: Path) -> str | None:
                 return 'No: estructura de Biblia no reconocida'
             return legible(tablas['bible'], c['scripture'])
         if any(t in tablas for t in ('versecommentary', 'chaptercommentary', 'bookcommentary', 'versecomments')):
+            # Lumen usa todas las tablas que entiende: basta con que una tenga texto
+            # (hay comentarios con notas solo por libro o por capítulo).
+            resultados = []
             for nombre, necesita in (('versecommentary', 3), ('commentary', 3), ('versecomments', 3),
                                      ('chaptercommentary', 2), ('bookcommentary', 1)):
                 if nombre not in tablas:
@@ -388,8 +407,13 @@ def revisar_modulo(ruta: Path) -> str | None:
                 partes = [elegir(c, _LIBRO), elegir(c, _CAP), elegir(c, _VERS)][:necesita]
                 texto = elegir(c, _TEXTO)
                 if all(partes) and texto:
-                    return legible(tablas[nombre], texto)
-            return 'No: estructura de comentario no reconocida'
+                    resultados.append(legible(tablas[nombre], texto))
+            if not resultados:
+                return 'No: estructura de comentario no reconocida'
+            for preferido in (SI, PROTEGIDO):
+                if preferido in resultados:
+                    return preferido
+            return resultados[0]
         if 'dictionary' in tablas:
             c = columnas(tablas['dictionary'])
             if not {'topic', 'definition'} <= c.keys():
@@ -423,7 +447,54 @@ def recuperar(destino: Path, salida: Path, ruta: str, tamano: int = 0) -> bool:
     return False
 
 
-def main(argv: list[str] | None = None, leer_url=leer) -> int:
+def cargar_derechos(archivo: Path) -> dict[str, tuple[str, str]]:
+    """derechos.csv: archivo, derechos (Libre, Pedir permiso, Con derechos…), motivo."""
+    if not archivo.is_file():
+        return {}
+    with open(archivo, encoding='utf-8-sig', newline='') as f:
+        return {r['archivo'].strip().lower(): (r['derechos'].strip(), r.get('motivo', '').strip()) for r in csv.DictReader(f)}
+
+
+def cargar_omitidos(salida: Path) -> set[str]:
+    archivo = salida / OMITIDOS
+    if not archivo.is_file():
+        return set()
+    return {l.strip() for l in archivo.read_text(encoding='utf-8').splitlines() if l.strip() and not l.startswith('#')}
+
+
+def borrar_vacios(salida: Path, filas: list[dict], preguntar: bool, sin_preguntar: bool) -> int:
+    """Borra los módulos sin contenido (si la persona acepta) y los anota en omitidos.txt."""
+    vacios = [f for f in filas if f['compatible_con_lumen'] == VACIO and f.get('_destino') and Path(f['_destino']).is_file()]
+    if not vacios:
+        return 0
+    print(f'\nHay {len(vacios)} módulo(s) vacío(s), sin ningún contenido:')
+    for f in vacios:
+        print(f"  · {f['_ruta']}/{f['archivo']}")
+    if not sin_preguntar:
+        if not preguntar:
+            print('Para borrarlos, vuelve a ejecutar con --borrar-vacios.')
+            return 0
+        try:
+            respuesta = input('¿Quieres borrarlos? Escribe s y presiona Enter (otra cosa para dejarlos): ')
+        except EOFError:
+            respuesta = ''
+        if respuesta.strip().lower() not in ('s', 'si', 'sí'):
+            print('No se borró nada.')
+            return 0
+    nuevo = not (salida / OMITIDOS).is_file()
+    with open(salida / OMITIDOS, 'a', encoding='utf-8') as lista:
+        if nuevo:
+            lista.write('# Archivos vacíos que se borraron. No se vuelven a descargar.\n'
+                        '# Para volver a descargar uno, borra su línea.\n')
+        for f in vacios:
+            Path(f['_destino']).unlink()
+            lista.write(f"{f['_pagina']}\n")
+            filas.remove(f)
+    print(f'Se borraron {len(vacios)} módulo(s) vacío(s). Quedan anotados en {OMITIDOS} para no volver a descargarlos.')
+    return len(vacios)
+
+
+def main(argv: list[str] | None = None, leer_url=leer, derechos: dict[str, tuple[str, str]] | None = None) -> int:
     ap = argparse.ArgumentParser(description='Descarga ordenada de módulos de e-Sword enlazados a MediaFire.')
     ap.add_argument('pagina', nargs='?', default=PAGINA_POR_DEFECTO, help='Dirección de la página con los enlaces')
     ap.add_argument('--carpeta', default='recursos', help='Carpeta donde guardar todo (por defecto: recursos)')
@@ -431,10 +502,16 @@ def main(argv: list[str] | None = None, leer_url=leer) -> int:
     ap.add_argument('--descomprimir', action='store_true', help='Abre los .zip descargados en su misma carpeta')
     ap.add_argument('--pausa', type=float, default=2.0, help='Segundos de espera entre descargas (por defecto 2)')
     ap.add_argument('--sin-subpaginas', action='store_true', help='Leer solo la página indicada')
+    ap.add_argument('--borrar-vacios', action='store_true', help='Borra sin preguntar los módulos que no tienen contenido')
+    ap.add_argument('--no-preguntar', action='store_true', help='No pregunta si borrar los módulos vacíos (no los borra)')
     args = ap.parse_args(argv)
+    if derechos is None:
+        derechos = cargar_derechos(Path(__file__).resolve().parent / 'derechos.csv')
 
     salida = Path(args.carpeta)
     salida.mkdir(parents=True, exist_ok=True)
+    omitidos = cargar_omitidos(salida)
+    saltados = 0
     print(f'Buscando enlaces en {args.pagina}')
     enlaces = recorrer_sitio(args.pagina, leer_url, max_paginas=1 if args.sin_subpaginas else 60, pausa=args.pausa / 2)
     print(f'Se encontraron {len(enlaces)} enlaces de MediaFire.\n')
@@ -451,7 +528,12 @@ def main(argv: list[str] | None = None, leer_url=leer) -> int:
             print(f'    ✗ {err}')
             continue
         for a in archivos:
+            if a['pagina'] in omitidos:
+                saltados += 1
+                print('    · Omitido: estaba vacío y se borró')
+                continue
             fila = fila_vacia(seccion, e, '')
+            fila['_pagina'] = a['pagina']
 
             def ubicar(nombre: str) -> Path | None:
                 """Carpeta de la sección de la página o, si no hay, la de su tipo."""
@@ -489,7 +571,9 @@ def main(argv: list[str] | None = None, leer_url=leer) -> int:
                         z.extractall(destino.with_suffix(''))
                     fila['estado'] += ' y descomprimido'
                 fila['tipo'], fila['compatible_con_lumen'] = tipo_de(fila['archivo'])
+                fila['derechos'], fila['derechos_motivo'] = derechos.get(fila['archivo'].lower(), (SIN_REVISAR, ''))
                 if destino is not None and destino.is_file():
+                    fila['_destino'] = str(destino)
                     fila['tamano_mb'] = f'{destino.stat().st_size / 1e6:.1f}'
                     fila['compatible_con_lumen'] = revisar_modulo(destino) or fila['compatible_con_lumen']
                 elif a['tamano']:
@@ -505,7 +589,9 @@ def main(argv: list[str] | None = None, leer_url=leer) -> int:
         for d in sorted(viejo.rglob('*'), reverse=True):
             d.rmdir()
         viejo.rmdir()  # quedó vacía tras reordenar
-    escribir_indices(salida, filas, args.pagina)
+    saltados += borrar_vacios(salida, filas, preguntar=sys.stdin.isatty() and not args.no_preguntar,
+                              sin_preguntar=args.borrar_vacios)
+    escribir_indices(salida, filas, args.pagina, saltados)
     ok = sum(1 for f in filas if not f['estado'].startswith('Error'))
     print(f'\nListo: {ok} de {len(filas)} archivos. Índice en {salida / "indice.csv"} y {salida / "indice.html"}')
     return 0 if ok == len(filas) else 1
@@ -513,11 +599,13 @@ def main(argv: list[str] | None = None, leer_url=leer) -> int:
 
 def fila_vacia(seccion: str, e: Enlace, estado: str) -> dict:
     return {'seccion': seccion, 'nombre_en_pagina': e.texto, 'archivo': '', 'tamano_mb': '', 'tipo': '',
-            'compatible_con_lumen': '', 'enlace_original': e.url, 'estado': estado, '_ruta': seccion}
+            'compatible_con_lumen': '', 'derechos': '', 'derechos_motivo': '', 'enlace_original': e.url,
+            'estado': estado, '_ruta': seccion}
 
 
-def escribir_indices(salida: Path, filas: list[dict], origen: str) -> None:
-    campos = ['seccion', 'nombre_en_pagina', 'archivo', 'tamano_mb', 'tipo', 'compatible_con_lumen', 'enlace_original', 'estado']
+def escribir_indices(salida: Path, filas: list[dict], origen: str, omitidos: int = 0) -> None:
+    campos = ['seccion', 'nombre_en_pagina', 'archivo', 'tamano_mb', 'tipo', 'compatible_con_lumen', 'derechos',
+              'derechos_motivo', 'enlace_original', 'estado']
     with open(salida / 'indice.csv', 'w', newline='', encoding='utf-8-sig') as f:  # con BOM: Excel lo abre bien
         w = csv.DictWriter(f, fieldnames=campos, extrasaction='ignore')
         w.writeheader()
@@ -539,6 +627,12 @@ def escribir_indices(salida: Path, filas: list[dict], origen: str) -> None:
     no = sum(1 for f in filas if clase_lumen(f) == 'no')
     err = sum(1 for f in filas if f['estado'].startswith('Error'))
     otros = len(filas) - si - no
+
+    def clase_pub(f: dict) -> str:
+        return PUBLICAR.get(f.get('derechos', ''), ('sinrev', ''))[0] if f.get('derechos') else 'na'
+
+    pub = {k: sum(1 for f in filas if clase_pub(f) == k) for k in ('libre', 'permiso', 'derechos', 'revisar', 'sinrev')}
+    hay_derechos = any(f.get('derechos') for f in filas)
     total_gb = sum(float(f['tamano_mb'] or 0) for f in filas) / 1000
     esc = html.escape
     partes = [f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -550,7 +644,12 @@ a{{color:#1d4ed8}}.origen{{color:#8f877a;font-size:14px;margin:0 0 20px}}
 .resumen{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}}
 .dato{{background:#fff;border:1px solid #e6e0d4;border-radius:12px;padding:12px 14px}}
 .dato b{{display:block;font-size:28px;font-family:Georgia,serif}}.dato span{{color:#5e574c;font-size:14px}}
-.d-si b{{color:#2e7d32}}.d-no b{{color:#a15c00}}.d-err b{{color:#b03a2e}}
+.d-si b{{color:#2e7d32}}.d-no b{{color:#a15c00}}.d-err b{{color:#b03a2e}}.d-permiso b{{color:#1d5fa8}}
+.resumen-titulo{{margin:18px 0 8px;font-size:15px;color:#5e574c;font-weight:650}}
+.pub{{display:inline-block;font-weight:650;font-size:13px;padding:1px 8px;border-radius:999px;background:#eee}}
+.pub-libre{{background:#e3f1e4;color:#1f6b25}}.pub-permiso{{background:#e3edf8;color:#1d5fa8}}
+.pub-derechos{{background:#f8e4e1;color:#9c2f22}}.pub-revisar,.pub-sinrev{{background:#f7ecd9;color:#8a5300}}
+td small.motivo{{display:block;margin-top:3px;line-height:1.3}}
 .ayuda{{background:#fff;border:1px solid #e6e0d4;border-radius:12px;padding:12px 16px;margin:16px 0;font-size:14.5px}}
 .ayuda summary{{font-weight:650;cursor:pointer}}.ayuda li{{margin:6px 0}}
 .filtros{{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;position:sticky;top:0;background:#fbf8f2;padding:8px 0;z-index:1}}
@@ -561,22 +660,45 @@ td:first-child{{overflow-wrap:anywhere}}
 td,th{{text-align:left;padding:7px 9px;border-bottom:1px solid #e6e0d4;vertical-align:top}}th{{font-size:13px;color:#5e574c}}
 .err{{color:#b03a2e}}.si{{color:#2e7d32;font-weight:650}}.no{{color:#a15c00}}small{{color:#8f877a}}
 .oculto{{display:none}}
+@media (max-width:720px){{
+  table,tbody,tr,td{{display:block;width:auto}}
+  colgroup,tr:first-child{{display:none}}
+  tr{{padding:10px 6px;border-bottom:1px solid #e6e0d4}}
+  td{{border:0;padding:2px 4px}}
+  td:nth-child(2),td:nth-child(3){{display:inline-block;color:#8f877a;font-size:13px}}
+  td:nth-child(3):after{{content:' MB'}}
+  td:nth-child(4):before{{content:'Lumen: ';color:#8f877a;font-weight:400}}
+  .oculto{{display:none}}
+}}
 </style></head><body>
 <h1>Índice de recursos</h1>
-<p class="origen">Origen: <a href="{esc(origen)}">{esc(origen)}</a> · {len(filas)} archivos · {total_gb:.1f} GB · {time.strftime('%d/%m/%Y')}</p>
+<p class="origen">Origen: <a href="{esc(origen)}">{esc(origen)}</a> · {len(filas)} archivos · {total_gb:.1f} GB · {time.strftime('%d/%m/%Y')}{f' · se borraron {omitidos} vacíos (lista en {OMITIDOS})' if omitidos else ''}</p>
+<p class="resumen-titulo">¿Se pueden usar en Lumen?</p>
 <div class="resumen">
   <div class="dato d-si"><b>{si}</b><span>se pueden cargar en Lumen</span></div>
   <div class="dato d-no"><b>{no}</b><span>no abren en Lumen (protegidos, otros tipos…)</span></div>
   <div class="dato"><b>{otros}</b><span>no son módulos: paquetes .rar, el instalador…</span></div>
   <div class="dato d-err"><b>{err}</b><span>con error</span></div>
-</div>
+</div>{f'''
+<p class="resumen-titulo">¿Se pueden publicar en la web de la iglesia?</p>
+<div class="resumen">
+  <div class="dato d-si"><b>{pub['libre']}</b><span>libres: se pueden publicar</span></div>
+  <div class="dato d-permiso"><b>{pub['permiso']}</b><span>gratis del autor: pedir permiso antes</span></div>
+  <div class="dato d-err"><b>{pub['derechos']}</b><span>con derechos de autor: no publicar</span></div>
+  <div class="dato d-no"><b>{pub['revisar'] + pub['sinrev']}</b><span>por averiguar: tratarlos como con derechos</span></div>
+</div>''' if hay_derechos else ''}
 <details class="ayuda" open><summary>Cómo leer este índice</summary><ul>
 <li><b>Archivo</b>: el nombre del archivo descargado (clic para abrirlo). Debajo, en gris, el nombre que tiene en la página.</li>
 <li><b>¿Lumen?</b> — <span class="si">Sí</span>: se puede cargar en Lumen (Más → Biblioteca → Importar desde e-Sword).
  <span class="no">No: protegido</span>: viene cifrado y solo abre en e-Sword.
  <span class="no">No: Lumen aún no lee este tipo</span>: libros, temas, devocionales… (sí abren en e-Sword).
  <b>—</b>: no es un módulo.</li>
-<li><b>Paquetes .rar</b>: traen muchos módulos juntos, probablemente los mismos que aparecen sueltos en esta lista. Se abren con 7-Zip o WinRAR.</li>
+{'''<li><b>¿Publicar?</b> — <span class="pub pub-libre">Libre</span>: dominio público o licencia libre; se puede subir a la web de la iglesia citando la fuente.
+ <span class="pub pub-permiso">Pedir permiso</span>: el autor o ministerio lo comparte gratis, pero hay que pedir permiso o revisar sus condiciones.
+ <span class="pub pub-derechos">Con derechos</span>: tiene derechos de autor; no lo publiques (sí puedes usarlo tú).
+ <span class="pub pub-revisar">Revisar</span>: no se identificó la editorial; trátalo como con derechos hasta averiguarlo.
+ Es una orientación hecha a partir de los nombres, no una asesoría legal.</li>
+''' if hay_derechos else ''}<li><b>Paquetes .rar</b>: traen muchos módulos juntos, probablemente los mismos que aparecen sueltos en esta lista. Se abren con 7-Zip o WinRAR.</li>
 <li><b>Estado</b> — Descargado o Ya estaba descargado: está en tu computador, en la carpeta de su sección.
  <span class="err">Error</span>: el archivo ya no existe en MediaFire o la descarga falló; vuelve a ejecutar la herramienta para reintentar.</li>
 </ul></details>
@@ -584,20 +706,32 @@ td,th{{text-align:left;padding:7px 9px;border-bottom:1px solid #e6e0d4;vertical-
   <button data-f="todo" aria-pressed="true">Todos ({len(filas)})</button>
   <button data-f="si" aria-pressed="false">Se cargan en Lumen ({si})</button>
   <button data-f="no" aria-pressed="false">No abren en Lumen ({no})</button>
-  <button data-f="err" aria-pressed="false">Con error ({err})</button>
+  <button data-f="err" aria-pressed="false">Con error ({err})</button>{f'''
+  <button data-f="pub-libre" aria-pressed="false">Se pueden publicar ({pub['libre']})</button>
+  <button data-f="pub-permiso" aria-pressed="false">Pedir permiso ({pub['permiso']})</button>''' if hay_derechos else ''}
 </div>"""]
     for seccion, lista in grupos.items():
         partes.append(f'<section><h2>{esc(seccion)} <small>({len(lista)})</small></h2><table>'
-                      '<colgroup><col style="width:38%"><col style="width:15%"><col style="width:8%"><col style="width:22%"><col style="width:17%"></colgroup>'
-                      '<tr><th>Archivo</th><th>Tipo</th><th>MB</th><th>¿Lumen?</th><th>Estado</th></tr>')
+                      + ('<colgroup><col style="width:30%"><col style="width:11%"><col style="width:6%"><col style="width:17%">'
+                         '<col style="width:22%"><col style="width:14%"></colgroup>'
+                         '<tr><th>Archivo</th><th>Tipo</th><th>MB</th><th>¿Lumen?</th><th>¿Publicar?</th><th>Estado</th></tr>'
+                         if hay_derechos else
+                         '<colgroup><col style="width:38%"><col style="width:15%"><col style="width:8%"><col style="width:22%"><col style="width:17%"></colgroup>'
+                         '<tr><th>Archivo</th><th>Tipo</th><th>MB</th><th>¿Lumen?</th><th>Estado</th></tr>'))
         for f in lista:
             ruta = urllib.parse.quote(f"{f['_ruta']}/{limpiar_nombre(f['archivo'], 150)}") if f['archivo'] else ''
             nombre = f'<a href="{ruta}">{esc(f["archivo"])}</a>' if f['estado'].startswith(('Descargado', 'Ya estaba')) else esc(f['archivo'] or f['nombre_en_pagina'])
             error = f['estado'].startswith('Error')
             cl = clase_lumen(f)
             lumen = f'<span class="{cl}">{esc(f["compatible_con_lumen"])}</span>'
-            partes.append(f'<tr data-lumen="{cl}" data-err="{int(error)}"><td>{nombre}<br><small>{esc(f["nombre_en_pagina"])}</small></td>'
-                          f'<td>{esc(f["tipo"])}</td><td>{esc(f["tamano_mb"])}</td><td>{lumen}</td>'
+            cp = clase_pub(f)
+            publicar = ''
+            if hay_derechos:
+                motivo = f.get('derechos_motivo') or PUBLICAR.get(f.get('derechos', ''), ('', ''))[1]
+                publicar = (f'<td><span class="pub pub-{cp}">{esc(f.get("derechos", ""))}</span>'
+                            f'<small class="motivo">{esc(motivo)}</small></td>') if f.get('derechos') else '<td></td>'
+            partes.append(f'<tr data-lumen="{cl}" data-err="{int(error)}" data-pub="{cp}"><td>{nombre}<br><small>{esc(f["nombre_en_pagina"])}</small></td>'
+                          f'<td>{esc(f["tipo"])}</td><td>{esc(f["tamano_mb"])}</td><td>{lumen}</td>{publicar}'
                           f'<td class="{"err" if error else ""}">{esc(f["estado"])}</td></tr>')
         partes.append('</table></section>')
     partes.append("""<script>
@@ -608,7 +742,8 @@ document.querySelectorAll('.filtros button').forEach(function (b) {
     document.querySelectorAll('section').forEach(function (s) {
       var visibles = 0;
       s.querySelectorAll('tr[data-lumen]').forEach(function (r) {
-        var ver = f === 'todo' || (f === 'err' ? r.dataset.err === '1' : r.dataset.lumen === f);
+        var ver = f === 'todo' || (f === 'err' ? r.dataset.err === '1'
+          : f.indexOf('pub-') === 0 ? r.dataset.pub === f.slice(4) : r.dataset.lumen === f);
         r.classList.toggle('oculto', !ver);
         if (ver) visibles++;
       });

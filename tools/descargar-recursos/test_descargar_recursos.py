@@ -254,6 +254,61 @@ class Pruebas(unittest.TestCase):
             self.assertIn('MH.cmti', [r['archivo'] for r in filas])
             self.assertEqual(Servidor.pedidos, [])
 
+    def test_comentario_solo_por_libro_no_esta_vacio(self):
+        datos = modulo([
+            'CREATE TABLE VerseCommentary (Book INT, ChapterBegin INT, ChapterEnd INT, VerseBegin INT, VerseEnd INT, Comments TEXT)',
+            'CREATE TABLE BookCommentary (Book INT, Comments TEXT)',
+            "INSERT INTO BookCommentary VALUES (1, '<p>Génesis: introducción</p>')",
+        ])
+        vacio = modulo(['CREATE TABLE VerseCommentary (Book INT, ChapterBegin INT, VerseBegin INT, Comments TEXT)'])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'Pearlman.cmti').write_bytes(datos)
+            (Path(tmp) / 'Vacio.cmti').write_bytes(vacio)
+            self.assertEqual(dr.revisar_modulo(Path(tmp) / 'Pearlman.cmti'), dr.SI)
+            self.assertEqual(dr.revisar_modulo(Path(tmp) / 'Vacio.cmti'), 'No: el módulo está vacío')
+
+    def test_derechos_y_borrar_vacios(self):
+        vacio = modulo(['CREATE TABLE Details (Title TEXT)', "INSERT INTO Details VALUES ('Libro vacío')",
+                        'CREATE TABLE Reference (Title TEXT, Content TEXT)'])
+        paginas = dict(self.paginas)
+        pagina = 'https://sites.google.com/view/otra-iglesia/vacios'
+        mf = 'https://www.mediafire.com/file'
+        paginas[pagina] = (f'<a href="{mf}/x2/Reina+Valera+1862.bbli/file">RV 1862</a>'
+                           f'<a href="{mf}/v1/Vacio.refi/file">VACÍO</a>')
+        paginas[f'{mf}/v1/Vacio.refi/file'] = boton(self.base, '/dl/Vacio.refi')
+        ARCHIVOS['/dl/Vacio.refi'] = vacio
+        derechos = {'reina valera 1862.bbli': ('Libre', 'Edición del siglo XIX: dominio público.')}
+
+        def leer(url):
+            self.visitas.append(url)
+            if url in paginas:
+                return paginas[url]
+            raise RuntimeError(f'No se pudo abrir {url}: 404')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp)
+            args = [pagina, '--carpeta', tmp, '--pausa', '0']
+            # Sin permiso no se borra nada
+            dr.main(args, leer_url=leer, derechos=derechos)
+            self.assertTrue((raiz / 'Libros' / 'Vacio.refi').exists())
+            filas = {f['archivo']: f for f in self.indice(raiz)}
+            self.assertEqual(filas['Vacio.refi']['compatible_con_lumen'], dr.VACIO)
+            self.assertEqual(filas['Reina Valera 1862.bbli']['derechos'], 'Libre')
+            self.assertEqual(filas['Vacio.refi']['derechos'], dr.SIN_REVISAR)
+            html = (raiz / 'indice.html').read_text(encoding='utf-8')
+            self.assertIn('¿Se pueden publicar en la web de la iglesia?', html)
+            self.assertIn('class="pub pub-libre">Libre', html)
+            # Con permiso se borra y se anota para no volver a descargarlo
+            dr.main(args + ['--borrar-vacios'], leer_url=leer, derechos=derechos)
+            self.assertFalse((raiz / 'Libros' / 'Vacio.refi').exists())
+            self.assertNotIn('Vacio.refi', [f['archivo'] for f in self.indice(raiz)])
+            self.assertIn(f'{mf}/v1/Vacio.refi/file', (raiz / dr.OMITIDOS).read_text(encoding='utf-8'))
+            Servidor.pedidos.clear()
+            dr.main(args, leer_url=leer, derechos=derechos)
+            self.assertFalse((raiz / 'Libros' / 'Vacio.refi').exists())
+            self.assertNotIn('/dl/Vacio.refi', Servidor.pedidos)
+            self.assertIn('se borraron 1 vacíos', (raiz / 'indice.html').read_text(encoding='utf-8'))
+
     def test_nombres_validos(self):
         self.assertEqual(dr.limpiar_nombre('Biblias: RV/1960?'), 'Biblias RV 1960')
         self.assertEqual(dr.desenvolver('https://www.google.com/url?q=https://x.com/a&sa=D'), 'https://x.com/a')
