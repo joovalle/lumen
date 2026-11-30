@@ -140,7 +140,13 @@ Edita `src/config.ts` para añadir los enlaces de donación (Ko-fi, PayPal, GitH
 
 `tools/descargar-recursos/` contiene una herramienta en Python (para ejecutar en un computador) que descarga ordenadamente los módulos de e-Sword que una página enlaza a MediaFire y crea un índice (`indice.csv` e `indice.html`). Ver su [README](tools/descargar-recursos/README.md), que incluye las precauciones de derechos de autor antes de volver a publicar los archivos.
 
-La pantalla **Recursos** de la app enlaza a la página de descarga configurada en `APP.resources` (`src/config.ts`).
+La pantalla **Recursos** de la app es un índice de esos módulos (`src/data/resources.json`) con buscador y filtros. La iglesia no aloja archivos: **solo las obras libres o compartidas gratis por su autor llevan enlace de descarga**; las que tienen derechos de autor (o no se pudo confirmar) se listan sin enlace. Para regenerarlo después de una nueva descarga:
+
+```bash
+python3 scripts/build-resources.py ruta/a/recursos/indice.csv tools/descargar-recursos/derechos.csv
+```
+
+La clasificación de derechos está en `tools/descargar-recursos/derechos.csv` (Libre / Pedir permiso / Con derechos / Revisar) y se puede corregir a mano.
 
 ## Créditos y licencias de contenido
 
