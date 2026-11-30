@@ -54,7 +54,7 @@ TIPOS = {
     '.bblx': ('Biblia', True), '.bbli': ('Biblia', True),
     '.cmtx': ('Comentario', True), '.cmti': ('Comentario', True),
     '.dctx': ('Diccionario', True), '.dcti': ('Diccionario', True),
-    '.refx': ('Libro de referencia', False), '.refi': ('Libro de referencia', False),
+    '.refx': ('Libro de referencia', True), '.refi': ('Libro de referencia', True),
     '.topx': ('Temas', False), '.topi': ('Temas', False), '.devx': ('Devocional', False), '.devi': ('Devocional', False),
     '.mapx': ('Mapas', False), '.harx': ('Armonía', False), '.hari': ('Armonía', False),
     '.lexx': ('Léxico', False), '.lexi': ('Léxico', False), '.prlx': ('Oraciones', False),
@@ -421,6 +421,11 @@ def revisar_modulo(ruta: Path) -> str | None:
             return legible(tablas['dictionary'], c['definition'])
         if 'crossref' in tablas:
             return SI
+        if 'reference' in tablas:  # libros (.refx, .refi): un capítulo por fila
+            c = columnas(tablas['reference'])
+            if not {'chapter', 'content'} <= c.keys():
+                return 'No: estructura de libro no reconocida'
+            return legible(tablas['reference'], c['content'])
         return NO_LEE
     except sqlite3.Error:
         return PROTEGIDO
@@ -691,7 +696,7 @@ td,th{{text-align:left;padding:7px 9px;border-bottom:1px solid #e6e0d4;vertical-
 <li><b>Archivo</b>: el nombre del archivo descargado (clic para abrirlo). Debajo, en gris, el nombre que tiene en la página.</li>
 <li><b>¿Lumen?</b> — <span class="si">Sí</span>: se puede cargar en Lumen (Más → Biblioteca → Importar desde e-Sword).
  <span class="no">No: protegido</span>: viene cifrado y solo abre en e-Sword.
- <span class="no">No: Lumen aún no lee este tipo</span>: libros, temas, devocionales… (sí abren en e-Sword).
+ <span class="no">No: Lumen aún no lee este tipo</span>: temas, devocionales, léxicos… (sí abren en e-Sword).
  <b>—</b>: no es un módulo.</li>
 {'''<li><b>¿Publicar?</b> — <span class="pub pub-libre">Libre</span>: dominio público o licencia libre; se puede subir a la web de la iglesia citando la fuente.
  <span class="pub pub-permiso">Pedir permiso</span>: el autor o ministerio lo comparte gratis, pero hay que pedir permiso o revisar sus condiciones.

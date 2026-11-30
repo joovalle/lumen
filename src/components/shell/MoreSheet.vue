@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { CalendarCheck, FolderDown, Headphones, Heart, Library, Settings, Sparkles, type LucideIcon } from 'lucide-vue-next'
+import { BookMarked, CalendarCheck, FolderDown, Headphones, Heart, Library, Settings, Sparkles, type LucideIcon } from 'lucide-vue-next'
 import ModalSheet from '@/components/common/ModalSheet.vue'
 import { donationLinks } from '@/composables/platform'
 import { toast } from '@/composables/toast'
@@ -32,8 +32,9 @@ const tiles: Tile[] = [
   { id: 'devotional', icon: Sparkles, label: 'nav.devotional', run: go('/devotional') },
   { id: 'plans', icon: CalendarCheck, label: 'nav.plans', run: go('/plans') },
   { id: 'library', icon: Library, label: 'nav.library', run: go('/library') },
+  { id: 'books', icon: BookMarked, label: 'more.books', badge: 'new', run: go('/books') },
   ...(APP.features.listen ? [{ id: 'listen', icon: Headphones, label: 'more.listen', badge: 'new' as const, run: listen }] : []),
-  { id: 'resources', icon: FolderDown, label: 'more.resources', badge: 'new', run: go('/resources') },
+  { id: 'resources', icon: FolderDown, label: 'more.resources', run: go('/resources') },
   { id: 'settings', icon: Settings, label: 'nav.settings', run: go('/settings') },
   {
     id: 'support', icon: Heart, label: donations.length ? 'more.donate' : 'nav.about', accent: true,

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import initSqlJs, { type SqlJsStatic } from 'sql.js'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { BOOKS } from '../canon'
-import { BibleModule, CommentaryModule, CrossRefModule, DictionaryModule, UnsupportedModuleError, buildMatch, openModule } from '../engine/modules'
+import { BibleModule, BookModule, CommentaryModule, CrossRefModule, DictionaryModule, UnsupportedModuleError, buildMatch, openModule } from '../engine/modules'
 import { verseKey } from '../reference'
 
 let SQL: SqlJsStatic
@@ -144,5 +144,42 @@ describe('formatos HTML de e-Sword 11+ / HD (.bbli, .dcti)', () => {
     const m = openModule(db, 'd', 'd') as DictionaryModule
     expect(m).toBeInstanceOf(DictionaryModule)
     expect(m.topics('am')).toEqual(['AMOR'])
+  })
+})
+
+describe('libros de e-Sword (.refi, .refx)', () => {
+  const libro = async (content: unknown = '<p>Texto</p>') => {
+    const SQL = await initSqlJs()
+    const db = new SQL.Database()
+    db.run(`CREATE TABLE Details (Title NVARCHAR(255), Abbreviation NVARCHAR(50), Information TEXT, Version INT)`)
+    db.run(`INSERT INTO Details VALUES ('La Biblia de Estudio', 'BE', '<p>Edición digital</p>', 4)`)
+    db.run(`CREATE TABLE Reference (Chapter NVARCHAR(100), Content TEXT)`)
+    db.run(`INSERT INTO Reference VALUES ('Introducción', ?)`, [content as string])
+    db.run(`INSERT INTO Reference VALUES ('Cómo estudiar la Biblia', '<p>Lee <ref>Hch 17:11</ref> y Gén_1:1-31; Éxo_2:1</p><table><tr><td>a</td></tr></table>')`)
+    db.run(`INSERT INTO Reference VALUES ('Tablas', '<p>Fin</p>')`)
+    return db
+  }
+
+  it('lee el índice y cada capítulo con sus vecinos', async () => {
+    const m = openModule(await libro(), 'b', 'b') as BookModule
+    expect(m).toBeInstanceOf(BookModule)
+    expect(m.info.kind).toBe('book')
+    expect(m.info.title).toBe('La Biblia de Estudio')
+    expect(m.toc().map((s) => s.title)).toEqual(['Introducción', 'Cómo estudiar la Biblia', 'Tablas'])
+    const first = m.page()!
+    expect(first).toMatchObject({ title: 'Introducción', prev: null })
+    const second = m.page(first.next!)!
+    expect(second.title).toBe('Cómo estudiar la Biblia')
+    expect(second.html).toContain('<span class="ref">Hch 17:11</span>')
+    expect(second.html).toContain('<span class="ref">Gén 1:1-31</span>')
+    expect(second.html).toContain('<span class="ref">Éxo 2:1</span>')
+    expect(second.html).toContain('<table><tr><td>a</td></tr></table>')
+    expect(m.page(second.next!)!.next).toBeNull()
+    expect(m.page(999)!.title).toBe('Introducción') // si no existe, el primero
+  })
+
+  it('avisa si el libro viene comprimido', async () => {
+    const db = await libro(new Uint8Array([0x78, 0x9c, 1, 2]))
+    expect(() => openModule(db, 'b', 'b')).toThrow(/comprimido/)
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpen, ExternalLink, FileDown, FolderDown, Library, ScrollText, ShieldCheck, Upload } from 'lucide-vue-next'
+import { BookMarked, BookOpen, ExternalLink, FileDown, FolderDown, Library, ScrollText, ShieldCheck, Upload } from 'lucide-vue-next'
 import { APP } from '@/config'
 
 /** Espacio para encontrar más módulos de e-Sword y cargarlos en Lumen. */
@@ -15,6 +15,7 @@ const kinds = [
   { icon: BookOpen, ext: '.bblx · .bbli', label: 'resources.kindBible' },
   { icon: ScrollText, ext: '.cmtx · .cmti', label: 'resources.kindCommentary' },
   { icon: Library, ext: '.dctx · .dcti', label: 'resources.kindDictionary' },
+  { icon: BookMarked, ext: '.refx · .refi', label: 'resources.kindBook' },
 ]
 </script>
 

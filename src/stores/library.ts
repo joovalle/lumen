@@ -20,7 +20,7 @@ export interface CatalogEntry {
 
 /** Extensiones que se intentan abrir como módulos SQLite. */
 /** e-Sword 9–10 (.bblx…, texto RTF) y e-Sword 11+ / HD / X (.bbli…, texto HTML) */
-export const IMPORT_EXTENSIONS = ['.bblx', '.cmtx', '.dctx', '.bbli', '.cmti', '.dcti', '.mybible', '.sqlite', '.sqlite3', '.db']
+export const IMPORT_EXTENSIONS = ['.bblx', '.cmtx', '.dctx', '.refx', '.bbli', '.cmti', '.dcti', '.refi', '.mybible', '.sqlite', '.sqlite3', '.db']
 /** Formatos antiguos de e-Sword (≤ 8, base de datos Access) → su equivalente moderno */
 export const OLD_ESWORD: Record<string, string> = { '.bbl': '.bblx', '.cmt': '.cmtx', '.dct': '.dctx', '.top': '.topx', '.dev': '.devx', '.not': '.notx', '.ref': '.refx' }
 
@@ -46,6 +46,7 @@ export const useLibrary = defineStore('library', () => {
   const commentaries = byKind('commentary')
   const dictionaries = byKind('dictionary')
   const crossrefs = byKind('crossrefs')
+  const books = byKind('book')
   const get = (id: string) => installed.value.find((m) => m.id === id)
 
   async function load() {
@@ -139,8 +140,8 @@ export const useLibrary = defineStore('library', () => {
   async function importFile(file: File): Promise<InstalledModule> {
     const ext = extOf(file.name)
     if (OLD_ESWORD[ext]) throw new ImportError('old', ext)
-    // Libros, temas, devocionales… de e-Sword: todavía no
-    if (/^\.(ref|top|dev|lex|har|map|prl|not)[xi]$/.test(ext)) throw new ImportError('notyet', ext)
+    // Temas, devocionales, léxicos… de e-Sword: todavía no
+    if (/^\.(top|dev|lex|har|map|prl|not)[xi]$/.test(ext)) throw new ImportError('notyet', ext)
     // Se intenta abrir cualquier archivo SQLite. Un módulo de e-Sword que no lo
     // es suele estar protegido (cifrado) y solo se abre en e-Sword.
     const head = new TextDecoder().decode(new Uint8Array(await file.slice(0, 16).arrayBuffer()))
@@ -175,7 +176,7 @@ export const useLibrary = defineStore('library', () => {
   }
 
   return {
-    installed, catalog, catalogError, progress, bibles, commentaries, dictionaries, crossrefs,
+    installed, catalog, catalogError, progress, bibles, commentaries, dictionaries, crossrefs, books,
     get, load, fetchCatalog, ensureOpen, install, importFile, remove,
   }
 })

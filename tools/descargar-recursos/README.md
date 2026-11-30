@@ -28,9 +28,9 @@ Arriba hay un resumen y unos botones para filtrar. En la columna **¿Lumen?**:
 
 | Dice | Significa |
 |---|---|
-| **Sí** | Se puede cargar en Lumen: *Más → Biblioteca → Importar desde e-Sword*. Sirven `.bblx`, `.bbli`, `.cmtx`, `.cmti`, `.dctx` y `.dcti`. |
+| **Sí** | Se puede cargar en Lumen: *Más → Biblioteca → Importar desde e-Sword*. Sirven `.bblx`, `.bbli`, `.cmtx`, `.cmti`, `.dctx`, `.dcti`, `.refx` y `.refi`. |
 | **No: protegido** | Viene cifrado y solo abre en e-Sword. |
-| **No: Lumen aún no lee este tipo** | Libros (`.refx`, `.refi`), temas, devocionales… Sí abren en e-Sword. |
+| **No: Lumen aún no lee este tipo** | Léxicos (`.lexi`), temas, devocionales… Sí abren en e-Sword. |
 | **—** | No es un módulo: paquetes `.rar`/`.zip` o el instalador de e-Sword. |
 
 Los paquetes `.rar` (`BIBLIAS.rar`, `COMENTARIOS.rar`…) traen muchos módulos

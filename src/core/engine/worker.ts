@@ -7,7 +7,7 @@ import * as Comlink from 'comlink'
 import initSqlJs, { type SqlJsStatic } from 'sql.js'
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
 import {
-  BibleModule, CommentaryModule, CrossRefModule, DictionaryModule, openModule,
+  BibleModule, BookModule, CommentaryModule, CrossRefModule, DictionaryModule, openModule,
   type Module, type ModuleInfo, type SearchOptions,
 } from './modules'
 
@@ -64,6 +64,8 @@ const api = {
   topics: (id: string, prefix: string, limit?: number) => get(id, DictionaryModule).topics(prefix, limit),
   definition: (id: string, topic: string) => get(id, DictionaryModule).definition(topic),
   crossRefs: (id: string, key: number) => get(id, CrossRefModule).refs(key),
+  bookToc: (id: string) => get(id, BookModule).toc(),
+  bookPage: (id: string, i?: number) => get(id, BookModule).page(i),
 }
 
 export type EngineApi = typeof api

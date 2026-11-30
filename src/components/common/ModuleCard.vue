@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { BookA, BookOpen, Link2, ScrollText } from 'lucide-vue-next'
+import { BookA, BookMarked, BookOpen, Link2, ScrollText } from 'lucide-vue-next'
 import type { ModuleKind } from '@/core/engine/modules'
 
 defineProps<{ kind: ModuleKind; title: string; abbreviation: string; meta: string[]; description?: string }>()
-const icons = { bible: BookOpen, commentary: ScrollText, dictionary: BookA, crossrefs: Link2 }
+const icons = { bible: BookOpen, commentary: ScrollText, dictionary: BookA, crossrefs: Link2, book: BookMarked }
 </script>
 
 <template>
@@ -25,6 +25,7 @@ const icons = { bible: BookOpen, commentary: ScrollText, dictionary: BookA, cros
 .icon.commentary { background: rgba(93, 138, 90, 0.14); color: var(--cat-poetry); }
 .icon.dictionary { background: rgba(74, 122, 150, 0.14); color: var(--cat-major-prophets); }
 .icon.crossrefs { background: rgba(122, 90, 160, 0.14); color: var(--cat-pauline); }
+.icon.book { background: rgba(176, 108, 60, 0.14); color: var(--cat-history, var(--accent)); }
 .icon svg { width: 22px; height: 22px; }
 h3 { font-family: var(--font-serif); font-size: 18px; font-weight: 600; margin-top: 3px; }
 .desc { font-size: 13.5px; color: var(--text-2); margin-top: 4px; max-width: 60ch; }

@@ -106,6 +106,7 @@ const meta = (m: InstalledModule) => [
         >
           <span v-if="m.info.kind === 'bible' && settings.prefs.bibles[0] === m.id" class="chip active"><Check :size="14" /> {{ $t('library.active') }}</span>
           <button v-else-if="m.info.kind === 'bible'" class="btn btn-sm" @click="read(m)">{{ $t('library.use') }}</button>
+          <RouterLink v-else-if="m.info.kind === 'book'" :to="`/books/${m.id}`" class="btn btn-sm">{{ $t('library.use') }}</RouterLink>
           <button class="icon-btn" :title="$t('library.remove')" :aria-label="$t('library.remove')" @click="remove(m)"><Trash2 /></button>
         </ModuleCard>
       </div>

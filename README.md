@@ -5,7 +5,7 @@
 Lumen es una aplicación **libre y gratuita** para leer y estudiar la Biblia, inspirada en e-Sword pero pensada desde cero para hoy:
 
 - **Hermosa y cómoda**: tipografía de lectura (Literata), temas Claro, Sepia y Oscuro, letra capital como en las Biblias impresas y sin distracciones.
-- **Compatible con e-Sword**: importa tus módulos `.bblx`/`.bbli` (Biblias), `.cmtx`/`.cmti` (comentarios) y `.dctx`/`.dcti` (diccionarios y léxicos Strong).
+- **Compatible con e-Sword**: importa tus módulos `.bblx`/`.bbli` (Biblias), `.cmtx`/`.cmti` (comentarios), `.dctx`/`.dcti` (diccionarios y léxicos Strong) y `.refx`/`.refi` (libros).
 - **Sin servidor ni base de datos**: todo corre en tu dispositivo (SQLite en WebAssembly). Funciona **sin conexión**.
 - **Privada**: sin cuentas, sin anuncios, sin rastreo. Las notas y subrayados nunca salen del dispositivo.
 - **Multilingüe**: interfaz en español, inglés y portugués; el canon y el buscador de referencias entienden los tres idiomas.
@@ -90,7 +90,8 @@ src/
 | `.cmtx` Comentarios | ✅ Por versículo/rango, capítulo y libro |
 | `.dctx` Diccionarios / léxicos | ✅ Búsqueda por tema y número Strong |
 | `.bbli`, `.cmti`, `.dcti` (e-Sword 11+, HD y X, texto HTML) | ✅ Mismas tablas que los anteriores; probado con módulos sintéticos |
-| `.refx`/`.refi` libros, temas, devocionales | ❌ Todavía no (Lumen avisa al importarlos) |
+| `.refx`/`.refi` libros de referencia | ✅ Lector con índice de capítulos; las citas («Jn 3:16», «Gén_1:1») abren el pasaje. Probado con un `.refi` real |
+| `.lexi` léxicos, `.topx` temas, `.devx` devocionales | ❌ Todavía no (Lumen avisa al importarlos) |
 | MySword `.bbl.mybible` | 🟡 Biblias probablemente sí (mismo esquema); falta probar con módulos reales |
 | `.bbl`, `.cmt`, `.dct` (e-Sword ≤ 8, Access) | ❌ Formato antiguo: conviértelos con herramientas de la comunidad |
 | Módulos protegidos o de pago | ❌ No se admiten ni se admitirán (Lumen avisa que están protegidos) |

@@ -51,7 +51,8 @@ COMENTARIO = modulo([
 DICCIONARIO = modulo([
     'CREATE TABLE Dictionary (Topic TEXT, Definition TEXT)', "INSERT INTO Dictionary VALUES ('AMOR', 'agapao')",
 ])
-LIBRO = modulo(['CREATE TABLE Reference (Title TEXT, Content TEXT)', "INSERT INTO Reference VALUES ('a', 'b')"])
+LIBRO = modulo(['CREATE TABLE Reference (Chapter TEXT, Content TEXT)', "INSERT INTO Reference VALUES ('Prefacio', '<p>Texto</p>')"])
+LEXICO = modulo(['CREATE TABLE Lexicon (Topic TEXT, Definition TEXT)', "INSERT INTO Lexicon VALUES ('G26', 'agape')"])
 
 ZIP = io.BytesIO()
 with zipfile.ZipFile(ZIP, 'w') as z:
@@ -223,7 +224,7 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(lumen['Reina Valera 1862.bbli'], 'Sí')
             self.assertEqual(lumen['Biblia de las Americas.bblx'], dr.PROTEGIDO)
             self.assertEqual(lumen['Cifrada.bbli'], dr.PROTEGIDO)
-            self.assertEqual(lumen['Josefo.refi'], dr.NO_LEE)
+            self.assertEqual(lumen['Josefo.refi'], dr.SI)  # libros: Lumen ya los lee
             self.assertEqual(lumen['e-Sword 15.2.exe'], '—')
             html = (raiz / 'indice.html').read_text(encoding='utf-8')
             self.assertLess(html.index('<h2>Biblias'), html.index('<h2>Comentarios'))
@@ -266,6 +267,8 @@ class Pruebas(unittest.TestCase):
             (Path(tmp) / 'Vacio.cmti').write_bytes(vacio)
             self.assertEqual(dr.revisar_modulo(Path(tmp) / 'Pearlman.cmti'), dr.SI)
             self.assertEqual(dr.revisar_modulo(Path(tmp) / 'Vacio.cmti'), 'No: el módulo está vacío')
+            (Path(tmp) / 'Vine.lexi').write_bytes(LEXICO)
+            self.assertEqual(dr.revisar_modulo(Path(tmp) / 'Vine.lexi'), dr.NO_LEE)
 
     def test_derechos_y_borrar_vacios(self):
         vacio = modulo(['CREATE TABLE Details (Title TEXT)', "INSERT INTO Details VALUES ('Libro vacío')",

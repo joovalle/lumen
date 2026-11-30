@@ -1,6 +1,7 @@
 /**
  * Lectura de módulos SQLite: e-Sword 9–10 (.bblx/.cmtx/.dctx, texto RTF),
- * e-Sword 11+ y HD (.bbli/.cmti/.dcti, texto HTML) y los propios de Lumen.
+ * e-Sword 11+ y HD (.bbli/.cmti/.dcti, texto HTML), libros (.refx/.refi)
+ * y los propios de Lumen.
  *
  * Este archivo no depende del navegador: funciona igual dentro del Web Worker
  * y en las pruebas con Node. Los nombres de tablas y columnas se buscan sin
@@ -10,7 +11,7 @@ import type { Database, SqlValue } from 'sql.js'
 import { toPlainText, toSafeHtml } from '../markup'
 import { verseKey } from '../reference'
 
-export type ModuleKind = 'bible' | 'commentary' | 'dictionary' | 'crossrefs'
+export type ModuleKind = 'bible' | 'commentary' | 'dictionary' | 'crossrefs' | 'book'
 
 export interface ModuleInfo {
   id: string
@@ -37,6 +38,8 @@ export interface CommentaryEntry {
   to?: number
 }
 export interface CrossRef { start: number; end: number | null; votes: number }
+export interface BookSection { i: number; title: string }
+export interface BookPage { i: number; title: string; html: string; prev: number | null; next: number | null }
 
 export class UnsupportedModuleError extends Error {}
 
@@ -91,7 +94,7 @@ function readDetails(db: Database, tables: Map<string, string>, fallback: string
   return {
     title: str(get('title') ?? get('description')) || base.title,
     abbreviation: str(get('abbreviation')) || base.abbreviation,
-    description: str(get('description') ?? get('comments')),
+    description: str(get('description') ?? get('comments') ?? get('information')),
     rtl: truthy(get('righttoleft')),
     strong: truthy(get('strong')),
   }
@@ -384,6 +387,49 @@ export class CrossRefModule extends Module {
   }
 }
 
+/**
+ * Libros de referencia de e-Sword (.refx, .refi): tabla «Reference» con un
+ * capítulo por fila (título en «Chapter», texto HTML en «Content»), en orden.
+ */
+export class BookModule extends Module {
+  private t: string
+  private title: string
+  private content: string
+  private order: number[] = []
+
+  constructor(db: Database, info: ModuleInfo, table: string) {
+    super(db, info)
+    this.t = table
+    ;[this.title, this.content] = need(columnMap(db, table), 'Chapter', 'Content')
+    const first = rows<{ c: SqlValue }>(db, `SELECT ${q(this.content)} AS c FROM ${q(table)} WHERE ${q(this.content)} IS NOT NULL LIMIT 1`)[0]
+    if (first && typeof first.c !== 'string') {
+      throw new UnsupportedModuleError('Este libro viene comprimido o protegido y todavía no se puede abrir en Lumen')
+    }
+    this.order = rows<{ i: number }>(db, `SELECT rowid AS i FROM ${q(table)} ORDER BY rowid`).map((r) => r.i)
+  }
+
+  /** Índice: título de cada capítulo, en orden. */
+  toc(): BookSection[] {
+    return rows<{ i: number; t: SqlValue }>(this.db, `SELECT rowid AS i, ${q(this.title)} AS t FROM ${q(this.t)} ORDER BY rowid`)
+      .map((r, n) => ({ i: r.i, title: (typeof r.t === 'string' ? toPlainText(r.t) : '') || `${n + 1}` }))
+  }
+
+  /** Un capítulo y sus vecinos. Sin número (o si no existe), el primero. */
+  page(i?: number): BookPage | null {
+    const pos = Math.max(0, i === undefined ? 0 : this.order.indexOf(i))
+    const id = this.order[pos]
+    if (id === undefined) return null
+    const r = rows<{ t: SqlValue; c: SqlValue }>(this.db, `SELECT ${q(this.title)} AS t, ${q(this.content)} AS c FROM ${q(this.t)} WHERE rowid=?`, [id])[0]
+    return {
+      i: id,
+      title: typeof r?.t === 'string' ? toPlainText(r.t) : `${pos + 1}`,
+      html: typeof r?.c === 'string' ? toSafeHtml(r.c) : '',
+      prev: this.order[pos - 1] ?? null,
+      next: this.order[pos + 1] ?? null,
+    }
+  }
+}
+
 /** Detecta el tipo de módulo por sus tablas y lo abre. */
 export function openModule(db: Database, id: string, name: string): Module {
   const tables = tableMap(db)
@@ -403,6 +449,11 @@ export function openModule(db: Database, id: string, name: string): Module {
   if (tables.has('crossref')) {
     info.kind = 'crossrefs'
     return new CrossRefModule(db, info)
+  }
+  const reference = tables.get('reference')
+  if (reference) {
+    info.kind = 'book'
+    return new BookModule(db, info, reference)
   }
   throw new UnsupportedModuleError(
     `Tipo de módulo no reconocido (tablas: ${[...tables.values()].join(', ') || 'ninguna'})`,

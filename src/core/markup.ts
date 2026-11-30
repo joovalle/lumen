@@ -160,6 +160,7 @@ function gbfToHtml(src: string): string {
 const ALLOWED_TAGS = new Set([
   'b', 'strong', 'i', 'em', 'u', 'sup', 'sub', 'br', 'p', 'div', 'span', 'ul', 'ol', 'li',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'small', 'table', 'tr', 'td', 'th', 'tbody', 'thead', 'hr',
+  'ref', // cita bíblica de e-Sword → <span class="ref">
 ])
 const VOID_TAGS = new Set(['br', 'hr'])
 const DROP_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed', 'template', 'svg', 'math', 'head', 'title'])
@@ -205,7 +206,7 @@ function sanitizeHtml(src: string): string {
   while ((m = re.exec(src)) !== null) {
     const [, closing, rawTag, , text] = m
     if (text !== undefined || m[0] === '<') {
-      if (!dropping) out += escapeHtml(decodeEntities(text ?? '<'))
+      if (!dropping) out += linkEswordRefs(escapeHtml(decodeEntities(text ?? '<')))
       continue
     }
     if (!rawTag) continue
@@ -221,15 +222,23 @@ function sanitizeHtml(src: string): string {
     if (closing) {
       const idx = open.lastIndexOf(mapped)
       if (idx === -1) continue
-      while (open.length > idx) out += `</${open.pop()}>`
+      while (open.length > idx) out += closeTag(open.pop()!)
     } else {
       open.push(mapped)
-      out += `<${mapped}>`
+      out += mapped === 'ref' ? '<span class="ref">' : `<${mapped}>`
     }
   }
-  while (open.length) out += `</${open.pop()}>`
+  while (open.length) out += closeTag(open.pop()!)
   return out
 }
+
+const closeTag = (t: string) => (t === 'ref' ? '</span>' : `</${t}>`)
+
+/** e-Sword escribe citas como «Gén_1:1-31»: se muestran «Gén 1:1-31» y se marcan como cita. */
+const linkEswordRefs = (s: string) =>
+  s.includes('_')
+    ? s.replace(/(?<![\p{L}\d])([123]?\p{L}{2,5})_(\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?)/gu, '<span class="ref">$1 $2</span>')
+    : s
 
 /** Convierte cualquier texto de módulo en HTML seguro para mostrar. */
 export function toSafeHtml(raw: string | null | undefined): string {
