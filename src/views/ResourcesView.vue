@@ -12,9 +12,9 @@ const steps = [
   { icon: BookOpen, title: 'resources.step3', text: 'resources.step3Text' },
 ]
 const kinds = [
-  { icon: BookOpen, ext: '.bblx', label: 'resources.kindBible' },
+  { icon: BookOpen, ext: '.bblx · .bbli', label: 'resources.kindBible' },
   { icon: ScrollText, ext: '.cmtx · .cmti', label: 'resources.kindCommentary' },
-  { icon: Library, ext: '.dctx', label: 'resources.kindDictionary' },
+  { icon: Library, ext: '.dctx · .dcti', label: 'resources.kindDictionary' },
 ]
 </script>
 

@@ -9,7 +9,12 @@ Qué hace:
   2. Descarga cada archivo a una carpeta por sección. Si se interrumpe, al
      volver a ejecutarlo continúa donde quedó (no repite lo ya descargado).
   3. Escribe «indice.csv» (para Excel) e «indice.html» (para revisar en el
-     navegador) con todo lo encontrado.
+     navegador) con todo lo encontrado. Para saber si Lumen puede leer cada
+     módulo, lo abre igual que Lumen (no se guía solo por la extensión).
+
+Si la página no tiene secciones, ordena los archivos por tipo (Biblias,
+Comentarios, Diccionarios…). Al volver a ejecutarlo, reordena lo que ya estaba
+descargado sin bajarlo de nuevo.
 
 Uso (Windows: «py» en lugar de «python3»):
   python3 descargar_recursos.py                      # página de Publicaciones JBS
@@ -28,6 +33,7 @@ import html
 import json
 import os
 import re
+import sqlite3
 import sys
 import time
 import urllib.error
@@ -42,17 +48,40 @@ PAGINA_POR_DEFECTO = 'https://sites.google.com/view/publicaciones-jbs/e-sword'
 AGENTE = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
           '(KHTML, like Gecko) Chrome/124.0 Safari/537.36')
 
-# Extensiones de e-Sword y lo que significan para Lumen
+# Extensiones de e-Sword y lo que significan para Lumen.
+# «x» = e-Sword 9–10 (texto RTF); «i» = e-Sword 11+, HD y X (texto HTML).
 TIPOS = {
-    '.bblx': ('Biblia', True), '.bbli': ('Biblia', False),
+    '.bblx': ('Biblia', True), '.bbli': ('Biblia', True),
     '.cmtx': ('Comentario', True), '.cmti': ('Comentario', True),
-    '.dctx': ('Diccionario', True), '.dcti': ('Diccionario', False),
+    '.dctx': ('Diccionario', True), '.dcti': ('Diccionario', True),
     '.refx': ('Libro de referencia', False), '.refi': ('Libro de referencia', False),
-    '.topx': ('Temas', False), '.devx': ('Devocional', False), '.mapx': ('Mapas', False),
-    '.harx': ('Armonía', False), '.lexx': ('Léxico', False), '.prlx': ('Oraciones', False),
+    '.topx': ('Temas', False), '.topi': ('Temas', False), '.devx': ('Devocional', False), '.devi': ('Devocional', False),
+    '.mapx': ('Mapas', False), '.harx': ('Armonía', False), '.hari': ('Armonía', False),
+    '.lexx': ('Léxico', False), '.lexi': ('Léxico', False), '.prlx': ('Oraciones', False),
+    '.bbl': ('Biblia (formato antiguo)', False), '.cmt': ('Comentario (formato antiguo)', False),
+    '.dct': ('Diccionario (formato antiguo)', False), '.ref': ('Libro (formato antiguo)', False),
     '.zip': ('Comprimido (.zip)', None), '.rar': ('Comprimido (.rar)', None), '.7z': ('Comprimido (.7z)', None),
-    '.exe': ('Instalador de Windows', None),
+    '.exe': ('Instalador de Windows', None), '.pdf': ('Documento PDF', None),
 }
+
+# Carpeta de cada tipo cuando la página no tiene secciones (en este orden en el índice)
+CARPETAS = {
+    'Biblia': 'Biblias', 'Comentario': 'Comentarios', 'Diccionario': 'Diccionarios',
+    'Libro de referencia': 'Libros', 'Temas': 'Otros módulos', 'Devocional': 'Otros módulos', 'Mapas': 'Otros módulos',
+    'Armonía': 'Otros módulos', 'Léxico': 'Otros módulos', 'Oraciones': 'Otros módulos',
+    'Biblia (formato antiguo)': 'Formato antiguo de e-Sword', 'Comentario (formato antiguo)': 'Formato antiguo de e-Sword',
+    'Diccionario (formato antiguo)': 'Formato antiguo de e-Sword', 'Libro (formato antiguo)': 'Formato antiguo de e-Sword',
+    'Comprimido (.zip)': 'Paquetes comprimidos', 'Comprimido (.rar)': 'Paquetes comprimidos', 'Comprimido (.7z)': 'Paquetes comprimidos',
+    'Instalador de Windows': 'Programa e-Sword', 'Documento PDF': 'Documentos', 'Otro': 'Otros',
+}
+ORDEN_CARPETAS = list(dict.fromkeys(CARPETAS.values()))
+SIN_SECCION = 'Sin sección'  # carpeta que usaba la primera versión
+
+# Resultado de revisar un archivo para Lumen
+SI = 'Sí'
+PROTEGIDO = 'No: protegido, solo abre en e-Sword'
+NO_LEE = 'No: Lumen aún no lee este tipo'
+ANTIGUO = 'No: formato antiguo (ábrelo en e-Sword 9+ para convertirlo)'
 
 
 # ——— Utilidades de red ———
@@ -256,7 +285,7 @@ def nombre_desde_url(url: str) -> str:
     partes = [p for p in urllib.parse.urlparse(url).path.split('/') if p]
     for p in reversed(partes):
         if '.' in p and p.lower() != 'file':
-            return urllib.parse.unquote(p)
+            return urllib.parse.unquote_plus(p)  # MediaFire escribe los espacios como «+»
     return ''
 
 
@@ -294,10 +323,104 @@ def bajar(url: str, destino: Path, tamano_esperado: int = 0, intentos: int = 3) 
 # ——— Programa ———
 
 def tipo_de(nombre: str) -> tuple[str, str]:
+    """Tipo y compatibilidad según la extensión (cuando el archivo no está a mano)."""
     ext = Path(nombre).suffix.lower()
     etiqueta, en_lumen = TIPOS.get(ext, ('Otro', None))
-    lumen = 'Sí' if en_lumen else ('No (solo e-Sword)' if en_lumen is False else '—')
-    return etiqueta, lumen
+    if 'antiguo' in etiqueta:
+        return etiqueta, ANTIGUO
+    return etiqueta, SI if en_lumen else (NO_LEE if en_lumen is False else '—')
+
+
+def carpeta_de_tipo(nombre: str) -> str:
+    return CARPETAS.get(tipo_de(nombre)[0], 'Otros') if nombre else SIN_SECCION
+
+
+# Los mismos nombres de columnas que acepta Lumen (src/core/engine/modules.ts)
+_LIBRO = ('book', 'booknumber', 'book_number')
+_CAP = ('chapterbegin', 'chapter', 'chapterstart', 'fromchapter', 'chapter_begin', 'chapter_from')
+_VERS = ('versebegin', 'verse', 'versestart', 'fromverse', 'verse_begin', 'verse_from')
+_TEXTO = ('comments', 'comment', 'text', 'content', 'data', 'commentary')
+
+
+def revisar_modulo(ruta: Path) -> str | None:
+    """Abre el archivo como lo haría Lumen y dice si lo puede leer.
+
+    Devuelve None si no es un módulo (un .rar, un .exe…).
+    """
+    ext = ruta.suffix.lower()
+    if TIPOS.get(ext, ('', None))[1] is None and ext not in ('.sqlite', '.sqlite3', '.db', '.mybible'):
+        return None
+    if 'antiguo' in TIPOS.get(ext, ('',))[0]:
+        return ANTIGUO
+    try:
+        with open(ruta, 'rb') as f:
+            if f.read(16) != b'SQLite format 3\x00':
+                return PROTEGIDO
+        con = sqlite3.connect(ruta.resolve().as_uri() + '?mode=ro', uri=True)
+    except (OSError, sqlite3.Error):
+        return PROTEGIDO
+    try:
+        tablas = {n.lower(): n for (n,) in con.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
+
+        def columnas(t: str) -> dict[str, str]:
+            return {r[1].lower(): r[1] for r in con.execute(f'PRAGMA table_info("{t}")')}
+
+        def legible(t: str, col: str) -> str:
+            muestras = [v for (v,) in con.execute(f'SELECT "{col}" FROM "{t}" WHERE "{col}" IS NOT NULL LIMIT 25')]
+            if not muestras:
+                return 'No: el módulo está vacío'
+            return SI if all(isinstance(v, str) for v in muestras) else PROTEGIDO
+
+        def elegir(c: dict[str, str], nombres: tuple[str, ...]) -> str | None:
+            return next((c[n] for n in nombres if n in c), None)
+
+        if 'bible' in tablas:
+            c = columnas(tablas['bible'])
+            if not {'book', 'chapter', 'verse', 'scripture'} <= c.keys():
+                return 'No: estructura de Biblia no reconocida'
+            return legible(tablas['bible'], c['scripture'])
+        if any(t in tablas for t in ('versecommentary', 'chaptercommentary', 'bookcommentary', 'versecomments')):
+            for nombre, necesita in (('versecommentary', 3), ('commentary', 3), ('versecomments', 3),
+                                     ('chaptercommentary', 2), ('bookcommentary', 1)):
+                if nombre not in tablas:
+                    continue
+                c = columnas(tablas[nombre])
+                partes = [elegir(c, _LIBRO), elegir(c, _CAP), elegir(c, _VERS)][:necesita]
+                texto = elegir(c, _TEXTO)
+                if all(partes) and texto:
+                    return legible(tablas[nombre], texto)
+            return 'No: estructura de comentario no reconocida'
+        if 'dictionary' in tablas:
+            c = columnas(tablas['dictionary'])
+            if not {'topic', 'definition'} <= c.keys():
+                return 'No: estructura de diccionario no reconocida'
+            return legible(tablas['dictionary'], c['definition'])
+        if 'crossref' in tablas:
+            return SI
+        return NO_LEE
+    except sqlite3.Error:
+        return PROTEGIDO
+    finally:
+        con.close()
+
+
+def recuperar(destino: Path, salida: Path, ruta: str, tamano: int = 0) -> bool:
+    """¿Ya está descargado? También lo busca con el nombre y la carpeta que
+    usaba la versión anterior («Reina+Valera.bbli» en «Sin sección») y lo mueve."""
+    nombres = list(dict.fromkeys([destino.name, destino.name.replace(' ', '+')]))
+    carpetas = list(dict.fromkeys([destino.parent, salida / SIN_SECCION / ruta]))
+    for carpeta in carpetas:
+        for n in nombres:
+            c = carpeta / n
+            if c.is_file() and (not tamano or c.stat().st_size == tamano):
+                if c != destino:
+                    destino.parent.mkdir(parents=True, exist_ok=True)
+                    os.replace(c, destino)
+                    abierto = c.with_suffix('')  # carpeta de un .zip ya descomprimido
+                    if c.suffix.lower() == '.zip' and abierto.is_dir() and not destino.with_suffix('').exists():
+                        os.replace(abierto, destino.with_suffix(''))
+                return True
+    return False
 
 
 def main(argv: list[str] | None = None, leer_url=leer) -> int:
@@ -318,8 +441,8 @@ def main(argv: list[str] | None = None, leer_url=leer) -> int:
 
     filas = []
     for i, e in enumerate(enlaces, 1):
-        seccion = limpiar_nombre(e.seccion or 'Sin sección')
-        print(f'[{i}/{len(enlaces)}] {seccion} — {e.texto or e.url}')
+        seccion = limpiar_nombre(e.seccion) if e.seccion else SIN_SECCION
+        print(f'[{i}/{len(enlaces)}] {e.seccion or ""}{" — " if e.seccion else ""}{e.texto or e.url}')
         try:
             clave = clave_carpeta(e.url)
             archivos = contenido_carpeta(clave, leer_url) if clave else [{'nombre': '', 'tamano': 0, 'ruta': '', 'pagina': e.url}]
@@ -329,46 +452,59 @@ def main(argv: list[str] | None = None, leer_url=leer) -> int:
             continue
         for a in archivos:
             fila = fila_vacia(seccion, e, '')
-            fila['archivo'] = a['nombre']
-            fila['_ruta'] = '/'.join(x for x in (seccion, a['ruta'].replace(os.sep, '/')) if x)
-            carpeta = salida / seccion / a['ruta']
+
+            def ubicar(nombre: str) -> Path | None:
+                """Carpeta de la sección de la página o, si no hay, la de su tipo."""
+                sec = seccion if e.seccion else carpeta_de_tipo(nombre)
+                fila['seccion'] = sec
+                fila['archivo'] = nombre
+                fila['_ruta'] = '/'.join(x for x in (sec, a['ruta'].replace(os.sep, '/')) if x)
+                return salida / sec / a['ruta'] / limpiar_nombre(nombre, 150) if nombre else None
+
             try:
-                destino = carpeta / limpiar_nombre(a['nombre'], 150) if a['nombre'] else None
-                ya = destino is not None and destino.exists() and (not a['tamano'] or destino.stat().st_size == a['tamano'])
-                if ya:
+                # El nombre suele venir en el mismo enlace: así no hace falta
+                # visitar MediaFire para lo que ya está descargado.
+                destino = ubicar(a['nombre'] or nombre_desde_url(a['pagina']))
+                if destino is not None and recuperar(destino, salida, a['ruta'], a['tamano']):
                     fila['estado'] = 'Ya estaba descargado'
-                    a['tamano'] = destino.stat().st_size
-                elif args.solo_listar and a['nombre']:
+                elif args.solo_listar and destino is not None:
                     fila['estado'] = 'Listado'
                 else:
                     directo = enlace_directo(leer_url(a['pagina']))
                     if not directo:
                         raise RuntimeError('No se encontró el botón de descarga (¿el archivo fue eliminado?)')
-                    nombre = a['nombre'] or nombre_desde_url(directo) or limpiar_nombre(e.texto) or 'archivo'
-                    fila['archivo'] = nombre
-                    destino = carpeta / limpiar_nombre(nombre, 150)
+                    destino = ubicar(a['nombre'] or nombre_desde_url(directo) or limpiar_nombre(e.texto) or 'archivo')
                     if args.solo_listar:
                         fila['estado'] = 'Listado'
-                    elif destino.exists():
+                        time.sleep(args.pausa / 2)
+                    elif recuperar(destino, salida, a['ruta'], a['tamano']):
                         fila['estado'] = 'Ya estaba descargado'
-                        a['tamano'] = destino.stat().st_size
+                        time.sleep(args.pausa / 2)
                     else:
-                        a['tamano'] = bajar(directo, destino, a['tamano'])
+                        bajar(directo, destino, a['tamano'])
                         fila['estado'] = 'Descargado'
                         time.sleep(args.pausa)
                 if args.descomprimir and destino is not None and destino.exists() and destino.suffix.lower() == '.zip':
                     with zipfile.ZipFile(destino) as z:
                         z.extractall(destino.with_suffix(''))
                     fila['estado'] += ' y descomprimido'
-                if a['tamano']:
-                    fila['tamano_mb'] = f"{a['tamano'] / 1e6:.1f}"
                 fila['tipo'], fila['compatible_con_lumen'] = tipo_de(fila['archivo'])
+                if destino is not None and destino.is_file():
+                    fila['tamano_mb'] = f'{destino.stat().st_size / 1e6:.1f}'
+                    fila['compatible_con_lumen'] = revisar_modulo(destino) or fila['compatible_con_lumen']
+                elif a['tamano']:
+                    fila['tamano_mb'] = f"{a['tamano'] / 1e6:.1f}"
                 print(f"    ✓ {fila['archivo']} — {fila['estado']}")
             except (RuntimeError, zipfile.BadZipFile, OSError) as err:
                 fila['estado'] = f'Error: {err}'
                 print(f'    ✗ {err}')
             filas.append(fila)
 
+    viejo = salida / SIN_SECCION
+    if viejo.is_dir() and not any(viejo.rglob('*.*')):
+        for d in sorted(viejo.rglob('*'), reverse=True):
+            d.rmdir()
+        viejo.rmdir()  # quedó vacía tras reordenar
     escribir_indices(salida, filas, args.pagina)
     ok = sum(1 for f in filas if not f['estado'].startswith('Error'))
     print(f'\nListo: {ok} de {len(filas)} archivos. Índice en {salida / "indice.csv"} y {salida / "indice.html"}')
@@ -390,24 +526,97 @@ def escribir_indices(salida: Path, filas: list[dict], origen: str) -> None:
     grupos: dict[str, list[dict]] = {}
     for f in filas:
         grupos.setdefault(f['seccion'], []).append(f)
+    # Primero las secciones de la página (en su orden), luego las carpetas por tipo
+    orden = {g: n for n, g in enumerate(grupos) if g not in ORDEN_CARPETAS and g != SIN_SECCION}
+    orden.update({g: len(grupos) + n for n, g in enumerate(ORDEN_CARPETAS)})
+    grupos = dict(sorted(grupos.items(), key=lambda kv: orden.get(kv[0], 10_000)))
+
+    def clase_lumen(f: dict) -> str:
+        c = f['compatible_con_lumen']
+        return 'si' if c == SI else ('no' if c.startswith('No') else 'na')
+
+    si = sum(1 for f in filas if clase_lumen(f) == 'si')
+    no = sum(1 for f in filas if clase_lumen(f) == 'no')
+    err = sum(1 for f in filas if f['estado'].startswith('Error'))
+    otros = len(filas) - si - no
+    total_gb = sum(float(f['tamano_mb'] or 0) for f in filas) / 1000
     esc = html.escape
-    partes = [f'''<!doctype html><html lang="es"><head><meta charset="utf-8">
+    partes = [f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Índice de recursos</title>
-<style>body{{font-family:system-ui,sans-serif;max-width:960px;margin:24px auto;padding:0 16px;color:#1e1b16}}
-h1{{font-family:Georgia,serif}}h2{{margin-top:32px;color:#96661c}}table{{width:100%;border-collapse:collapse;font-size:14px}}
-td,th{{text-align:left;padding:6px 8px;border-bottom:1px solid #e6e0d4;vertical-align:top}}.err{{color:#b03a2e}}
-.si{{color:#2e7d32;font-weight:600}}small{{color:#8f877a}}</style></head><body>
-<h1>Índice de recursos</h1><p><small>Origen: <a href="{esc(origen)}">{esc(origen)}</a> · {len(filas)} archivos</small></p>''']
+<style>
+body{{font-family:system-ui,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:#1e1b16;background:#fbf8f2;line-height:1.45}}
+h1{{font-family:Georgia,serif;margin-bottom:4px}}h2{{margin:36px 0 8px;color:#96661c;font-size:21px}}h2 small{{color:#8f877a;font-weight:400}}
+a{{color:#1d4ed8}}.origen{{color:#8f877a;font-size:14px;margin:0 0 20px}}
+.resumen{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}}
+.dato{{background:#fff;border:1px solid #e6e0d4;border-radius:12px;padding:12px 14px}}
+.dato b{{display:block;font-size:28px;font-family:Georgia,serif}}.dato span{{color:#5e574c;font-size:14px}}
+.d-si b{{color:#2e7d32}}.d-no b{{color:#a15c00}}.d-err b{{color:#b03a2e}}
+.ayuda{{background:#fff;border:1px solid #e6e0d4;border-radius:12px;padding:12px 16px;margin:16px 0;font-size:14.5px}}
+.ayuda summary{{font-weight:650;cursor:pointer}}.ayuda li{{margin:6px 0}}
+.filtros{{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;position:sticky;top:0;background:#fbf8f2;padding:8px 0;z-index:1}}
+.filtros button{{font:inherit;font-size:14px;border:1px solid #d9d1c2;background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer}}
+.filtros button[aria-pressed=true]{{background:#96661c;border-color:#96661c;color:#fff}}
+table{{width:100%;border-collapse:collapse;font-size:14px;background:#fff;table-layout:fixed}}
+td:first-child{{overflow-wrap:anywhere}}
+td,th{{text-align:left;padding:7px 9px;border-bottom:1px solid #e6e0d4;vertical-align:top}}th{{font-size:13px;color:#5e574c}}
+.err{{color:#b03a2e}}.si{{color:#2e7d32;font-weight:650}}.no{{color:#a15c00}}small{{color:#8f877a}}
+.oculto{{display:none}}
+</style></head><body>
+<h1>Índice de recursos</h1>
+<p class="origen">Origen: <a href="{esc(origen)}">{esc(origen)}</a> · {len(filas)} archivos · {total_gb:.1f} GB · {time.strftime('%d/%m/%Y')}</p>
+<div class="resumen">
+  <div class="dato d-si"><b>{si}</b><span>se pueden cargar en Lumen</span></div>
+  <div class="dato d-no"><b>{no}</b><span>no abren en Lumen (protegidos, otros tipos…)</span></div>
+  <div class="dato"><b>{otros}</b><span>no son módulos: paquetes .rar, el instalador…</span></div>
+  <div class="dato d-err"><b>{err}</b><span>con error</span></div>
+</div>
+<details class="ayuda" open><summary>Cómo leer este índice</summary><ul>
+<li><b>Archivo</b>: el nombre del archivo descargado (clic para abrirlo). Debajo, en gris, el nombre que tiene en la página.</li>
+<li><b>¿Lumen?</b> — <span class="si">Sí</span>: se puede cargar en Lumen (Más → Biblioteca → Importar desde e-Sword).
+ <span class="no">No: protegido</span>: viene cifrado y solo abre en e-Sword.
+ <span class="no">No: Lumen aún no lee este tipo</span>: libros, temas, devocionales… (sí abren en e-Sword).
+ <b>—</b>: no es un módulo.</li>
+<li><b>Paquetes .rar</b>: traen muchos módulos juntos, probablemente los mismos que aparecen sueltos en esta lista. Se abren con 7-Zip o WinRAR.</li>
+<li><b>Estado</b> — Descargado o Ya estaba descargado: está en tu computador, en la carpeta de su sección.
+ <span class="err">Error</span>: el archivo ya no existe en MediaFire o la descarga falló; vuelve a ejecutar la herramienta para reintentar.</li>
+</ul></details>
+<div class="filtros" role="toolbar" aria-label="Filtrar">
+  <button data-f="todo" aria-pressed="true">Todos ({len(filas)})</button>
+  <button data-f="si" aria-pressed="false">Se cargan en Lumen ({si})</button>
+  <button data-f="no" aria-pressed="false">No abren en Lumen ({no})</button>
+  <button data-f="err" aria-pressed="false">Con error ({err})</button>
+</div>"""]
     for seccion, lista in grupos.items():
-        partes.append(f'<h2>{esc(seccion)}</h2><table><tr><th>Archivo</th><th>Tipo</th><th>MB</th><th>¿Lumen?</th><th>Estado</th></tr>')
+        partes.append(f'<section><h2>{esc(seccion)} <small>({len(lista)})</small></h2><table>'
+                      '<colgroup><col style="width:38%"><col style="width:15%"><col style="width:8%"><col style="width:22%"><col style="width:17%"></colgroup>'
+                      '<tr><th>Archivo</th><th>Tipo</th><th>MB</th><th>¿Lumen?</th><th>Estado</th></tr>')
         for f in lista:
             ruta = urllib.parse.quote(f"{f['_ruta']}/{limpiar_nombre(f['archivo'], 150)}") if f['archivo'] else ''
             nombre = f'<a href="{ruta}">{esc(f["archivo"])}</a>' if f['estado'].startswith(('Descargado', 'Ya estaba')) else esc(f['archivo'] or f['nombre_en_pagina'])
-            clase = 'err' if f['estado'].startswith('Error') else ''
-            lumen = f'<span class="si">Sí</span>' if f['compatible_con_lumen'] == 'Sí' else esc(f['compatible_con_lumen'])
-            partes.append(f'<tr><td>{nombre}<br><small>{esc(f["nombre_en_pagina"])}</small></td><td>{esc(f["tipo"])}</td>'
-                          f'<td>{esc(f["tamano_mb"])}</td><td>{lumen}</td><td class="{clase}">{esc(f["estado"])}</td></tr>')
-        partes.append('</table>')
+            error = f['estado'].startswith('Error')
+            cl = clase_lumen(f)
+            lumen = f'<span class="{cl}">{esc(f["compatible_con_lumen"])}</span>'
+            partes.append(f'<tr data-lumen="{cl}" data-err="{int(error)}"><td>{nombre}<br><small>{esc(f["nombre_en_pagina"])}</small></td>'
+                          f'<td>{esc(f["tipo"])}</td><td>{esc(f["tamano_mb"])}</td><td>{lumen}</td>'
+                          f'<td class="{"err" if error else ""}">{esc(f["estado"])}</td></tr>')
+        partes.append('</table></section>')
+    partes.append("""<script>
+document.querySelectorAll('.filtros button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var f = b.dataset.f;
+    document.querySelectorAll('.filtros button').forEach(function (x) { x.setAttribute('aria-pressed', x === b) });
+    document.querySelectorAll('section').forEach(function (s) {
+      var visibles = 0;
+      s.querySelectorAll('tr[data-lumen]').forEach(function (r) {
+        var ver = f === 'todo' || (f === 'err' ? r.dataset.err === '1' : r.dataset.lumen === f);
+        r.classList.toggle('oculto', !ver);
+        if (ver) visibles++;
+      });
+      s.classList.toggle('oculto', visibles === 0);
+    });
+  });
+});
+</script>""")
     partes.append('</body></html>')
     (salida / 'indice.html').write_text('\n'.join(partes), encoding='utf-8')
 

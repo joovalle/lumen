@@ -1,5 +1,6 @@
 /**
- * Lectura de módulos SQLite (e-Sword .bblx/.cmtx/.dctx y los propios de Lumen).
+ * Lectura de módulos SQLite: e-Sword 9–10 (.bblx/.cmtx/.dctx, texto RTF),
+ * e-Sword 11+ y HD (.bbli/.cmti/.dcti, texto HTML) y los propios de Lumen.
  *
  * Este archivo no depende del navegador: funciona igual dentro del Web Worker
  * y en las pruebas con Node. Los nombres de tablas y columnas se buscan sin

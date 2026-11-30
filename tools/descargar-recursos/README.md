@@ -13,10 +13,33 @@ otra página web (ni desde Lumen).
    nombre y la sección donde aparece (Biblias, Comentarios, Diccionarios…).
    También abre las **carpetas** de MediaFire.
 2. Descarga cada archivo a una carpeta por sección, dentro de `recursos/`.
+   Si la página no tiene secciones, los ordena por tipo: `Biblias`,
+   `Comentarios`, `Diccionarios`, `Libros`, `Paquetes comprimidos`…
    Si se corta, vuelve a ejecutarlo: continúa donde quedó y no repite nada.
 3. Crea `recursos/indice.csv` (se abre con Excel) y `recursos/indice.html`
    (se abre con el navegador). Ahí se ve cada archivo, su tipo, su tamaño y si
-   **Lumen puede abrirlo** (`.bblx`, `.cmtx`, `.cmti` y `.dctx`).
+   **Lumen puede abrirlo**. Para saberlo, abre cada módulo igual que Lumen
+   (no se guía solo por la extensión), así que también detecta los módulos
+   protegidos que solo abren en e-Sword.
+
+## Cómo leer el índice
+
+Arriba hay un resumen y unos botones para filtrar. En la columna **¿Lumen?**:
+
+| Dice | Significa |
+|---|---|
+| **Sí** | Se puede cargar en Lumen: *Más → Biblioteca → Importar desde e-Sword*. Sirven `.bblx`, `.bbli`, `.cmtx`, `.cmti`, `.dctx` y `.dcti`. |
+| **No: protegido** | Viene cifrado y solo abre en e-Sword. |
+| **No: Lumen aún no lee este tipo** | Libros (`.refx`, `.refi`), temas, devocionales… Sí abren en e-Sword. |
+| **—** | No es un módulo: paquetes `.rar`/`.zip` o el instalador de e-Sword. |
+
+Los paquetes `.rar` (`BIBLIAS.rar`, `COMENTARIOS.rar`…) traen muchos módulos
+juntos, probablemente los mismos que aparecen sueltos. Se abren con 7-Zip o
+WinRAR.
+
+**¿Lo descargaste con la primera versión?** Vuelve a ejecutarla: no baja nada
+de nuevo, quita los `+` de los nombres, ordena los archivos por tipo y rehace el
+índice con la revisión de compatibilidad.
 
 ## Cómo usarla
 

@@ -51,6 +51,8 @@ async function importFiles(files: FileList | File[] | null | undefined) {
     } catch (e) {
       let message = (e as Error).message
       if (e instanceof ImportError && e.kind === 'old') message = t('library.importOld', { ext: e.message, newExt: OLD_ESWORD[e.message] })
+      else if (e instanceof ImportError && e.kind === 'locked') message = t('library.importLocked', { ext: e.message })
+      else if (e instanceof ImportError && e.kind === 'notyet') message = t('library.importNotYet', { ext: e.message })
       else if (e instanceof ImportError) message = t('library.importUnknown', { ext: e.message })
       results.value.unshift({ name: file.name, ok: false, message })
       toast(t('library.importFail', { name: file.name, error: message }), 'error', 7000)

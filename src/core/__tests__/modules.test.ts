@@ -114,3 +114,35 @@ describe('variantes de comentarios (.cmti y otros)', () => {
     expect(() => openModule(db, 'c', 'c')).toThrow(/ChapterCommentary\(Libro, Cap, Texto\)/)
   })
 })
+
+describe('formatos HTML de e-Sword 11+ / HD (.bbli, .dcti)', () => {
+  it('abre una Biblia .bbli con el texto en HTML', async () => {
+    const SQL = await initSqlJs()
+    const db = new SQL.Database()
+    db.run(`CREATE TABLE Details (Title NVARCHAR(255), Abbreviation NVARCHAR(50), Description TEXT, Strong BOOL, RightToLeft BOOL)`)
+    db.run(`INSERT INTO Details VALUES ('Reina-Valera 1862', 'RV1862', 'NT y AT de 1862', 0, 0)`)
+    db.run(`CREATE TABLE Bible (Book INT, Chapter INT, Verse INT, Scripture TEXT, PRIMARY KEY (Book, Chapter, Verse))`)
+    db.run(`INSERT INTO Bible VALUES (43, 3, 16, 'Porque de tal manera amó Dios al mundo, que ha dado á su Hijo <i>unigénito</i>,<br/>para que todo aquel que en él cree, no se pierda')`)
+    db.run(`INSERT INTO Bible VALUES (43, 3, 17, '<span style="color:#800000">Porque no envió Dios</span> su Hijo al mundo')`)
+    const m = openModule(db, 'u', 'u') as BibleModule
+    expect(m).toBeInstanceOf(BibleModule)
+    expect(m.info.title).toBe('Reina-Valera 1862')
+    const v = m.chapter(43, 3)
+    expect(v.map((r) => r.verse)).toEqual([16, 17])
+    expect(v[0].html).toContain('<i>unigénito</i>')
+    expect(v[0].html).not.toContain('<br/>para')
+    expect(m.plain(verseKey(43, 3, 16), verseKey(43, 3, 17))).toMatch(/unigénito.*para que todo aquel.*Porque no envió Dios su Hijo/s)
+  })
+
+  it('abre un diccionario .dcti', async () => {
+    const SQL = await initSqlJs()
+    const db = new SQL.Database()
+    db.run(`CREATE TABLE Details (Title TEXT)`)
+    db.run(`INSERT INTO Details VALUES ('Vine')`)
+    db.run(`CREATE TABLE Dictionary (Topic NVARCHAR(100), Definition TEXT)`)
+    db.run(`INSERT INTO Dictionary VALUES ('AMOR', '<p><b>agapao</b> — amar</p>')`)
+    const m = openModule(db, 'd', 'd') as DictionaryModule
+    expect(m).toBeInstanceOf(DictionaryModule)
+    expect(m.topics('am')).toEqual(['AMOR'])
+  })
+})
